@@ -1,0 +1,6 @@
+{
+  "name": "TucanaCam Build Hub",
+  "description": "Application caméra Android Kotlin/Camera2 pour Xiaomi Tucana (Mi CC9 Pro / Mi Note 10) avec architecture HAL-first et repli sécurisé, module Magisk, CI GitHub Actions et simulateur optique.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,258 @@
+package com.tucana.camera.core
+
+import android.graphics.ImageFormat
+import android.graphics.Rect
+import android.hardware.camera2.CameraCharacteristics
+import android.hardware.camera2.CameraManager
+import android.util.Size
+import kotlin.math.PI
+import kotlin.math.atan
+import kotlin.math.hypot
+import kotlin.math.round
+
+/**
+ * Discovers all 15 HAL devices on Tucana and safely classifies the 6 physical lenses
+ * using vendor roles when privileged or optical heuristics in public mode.
+ */
+object TucanaInventory {
+    const val ZOOM_UW_MAX = 0.99f
+    const val ZOOM_TELE_2X_MIN = 2.0f
+    const val ZOOM_TELE_5X_MIN = 3.7f
+    const val ZOOM_PUBLIC_MAX = 10.0f
+    const val ZOOM_SAT_MAX = 50.0f
+
+    fun scan(cameraManager: CameraManager): List<CamDeviceInfo> {
+        VendorTagBridge.probeReflection()
+        val ids = runCatching { cameraManager.cameraIdList }.getOrDefault(emptyArray())
+        val rawInfos = ids.mapNotNull { id ->
+            runCatching {
+                val c = cameraManager.getCameraCharacteristics(id)
+                buildInfo(id, c)
+            }.getOrNull()
+        }
+        return classifyWithHeuristics(rawInfos)
+    }
+
+    private fun buildInfo(id: String, c: CameraCharacteristics): CamDeviceInfo {
+        val role = VendorTagBridge.getChar(
+            c,
+            VendorTagBridge.Tags.CAMERA_ROLE_ID,
+            Int::class.java
+        ) ?: -1
+
+        val logicalType = VendorTagBridge.getChar(
+            c,
+            VendorTagBridge.Tags.LOGICAL_CAMERA_TYPE,
+            Byte::class.java
+        )?.toInt() ?: 0
+
+        val qcfaSupported = VendorTagBridge.getChar(
+            c,
+            VendorTagBridge.Tags.IS_QCFA_SENSOR,
+            Boolean::class.java
+        ) ?: false
+
+        val facing = c.get(CameraCharacteristics.LENS_FACING)
+            ?: CameraCharacteristics.LENS_FACING_BACK
+        val focal = c.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.firstOrNull() ?: 4.0f
+        val aperture = c.get(CameraCharacteristics.LENS_INFO_AVAILABLE_APERTURES)?.firstOrNull() ?: 2.0f
+        val phys = c.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE)
+        val physW = phys?.width ?: 5.0f
+        val physH = phys?.height ?: 3.75f
+        val pixelArray = c.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE) ?: Size(4000, 3000)
+        val activeRect = c.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
+            ?: Rect(0, 0, pixelArray.width, pixelArray.height)
+        val maxZoom = c.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM) ?: 10.0f
+        val minFocus = c.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0.0f
+        val oisModes = c.get(CameraCharacteristics.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION)
+        val hasOis = oisModes?.contains(CameraCharacteristics.LENS_OPTICAL_STABILIZATION_MODE_ON) == true
+        val hasFlash = c.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+        val caps = c.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES) ?: IntArray(0)
+        val supportsRaw = caps.contains(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_RAW)
+        val map = c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+        val jpegSizes = runCatching { map?.getOutputSizes(ImageFormat.JPEG) }.getOrNull()
+        val maxJpeg = jpegSizes?.maxByOrNull { it.width.toLong() * it.height.toLong() }
+        val isoRange = c.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
+        val expRange = c.get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE)
+        val fpsRanges = c.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)?.toList().orEmpty()
+
+        val diagMm = hypot(physW.toDouble(), physH.toDouble()).toFloat().coerceAtLeast(0.01f)
+        val dfovDeg = (2.0 * atan((diagMm / (2.0 * focal.coerceAtLeast(0.01f))).toDouble()) * 180.0 / PI).toFloat()
+        val equiv35 = focal * 43.2666153f / diagMm
+
+        return CamDeviceInfo(
+            id = id,
+            roleId = role,
+            logicalCameraType = logicalType,
+            facing = facing,
+            lensKind = mapRoleToLens(role, facing),
+            focalLengthMm = focal,
+            aperture = aperture,
+            physicalWidthMm = physW,
+            physicalHeightMm = physH,
+            pixelArraySize = pixelArray,
+            activeArrayRect = activeRect,
+            maxDigitalZoom = maxZoom,
+            minFocusDistance = minFocus,
+            hasOis = hasOis,
+            hasFlash = hasFlash,
+            supportsRaw = supportsRaw,
+            supportsQcfaTag = qcfaSupported,
+            isoRange = isoRange,
+            exposureRangeNs = expRange,
+            availableFpsRanges = fpsRanges,
+            maxJpegSize = maxJpeg,
+            dfovDeg = dfovDeg,
+            equiv35mm = equiv35
+        )
+    }
+
+    private fun mapRoleToLens(role: Int, facing: Int): LensKind = when (role) {
+        TucanaRoles.MAIN_BACK -> LensKind.MAIN
+        TucanaRoles.MAIN_FRONT -> LensKind.FRONT
+        TucanaRoles.ULTRA_WIDE -> LensKind.ULTRA_WIDE
+        TucanaRoles.TELE_2X -> LensKind.TELE_2X
+        TucanaRoles.TELE_5X -> LensKind.TELE_5X
+        TucanaRoles.MACRO -> LensKind.MACRO
+        TucanaRoles.PHOTO_SAT,
+        TucanaRoles.VIDEO_SAT,
+        TucanaRoles.TRIPLE_SAT,
+        TucanaRoles.STANDALONE_SAT -> LensKind.LOGICAL_SAT
+        TucanaRoles.BOKEH,
+        TucanaRoles.ULTRA_WIDE_BOKEH -> LensKind.LOGICAL_BOKEH
+        TucanaRoles.VIRTUAL_BACK,
+        TucanaRoles.VIRTUAL_FRONT,
+        TucanaRoles.PARALLEL_VIRTUAL -> LensKind.LOGICAL_VIRTUAL
+        else -> if (facing == CameraCharacteristics.LENS_FACING_FRONT) LensKind.FRONT else LensKind.MAIN
+    }
+
+    private fun classifyWithHeuristics(devices: List<CamDeviceInfo>): List<CamDeviceInfo> {
+        // If vendor role tags already resolved meaningfully, trust them directly
+        val hasRoles = devices.any { it.roleId >= 0 }
+        if (hasRoles) return devices
+
+        // Public heuristic fallback: group by optical signature, keep smallest maxZoom as standalone
+        val grouped = devices.filter { it.facing == CameraCharacteristics.LENS_FACING_BACK }
+            .groupBy { d ->
+                "${round(d.focalLengthMm * 100)}_${round(d.physicalWidthMm * 100)}_${round(d.pixelArraySize.width.toFloat())}"
+            }
+
+        val standaloneBackIds = grouped.values.map { group ->
+            group.minByOrNull { it.maxDigitalZoom }?.id ?: group.first().id
+        }.toSet()
+
+        val standaloneBack = devices.filter { it.id in standaloneBackIds }
+        val sortedByFov = standaloneBack.sortedByDescending { it.dfovDeg }
+
+        val assigned = mutableMapOf<String, LensKind>()
+        sortedByFov.forEach { d ->
+            val diag = hypot(d.physicalWidthMm.toDouble(), d.physicalHeightMm.toDouble())
+            when {
+                diag < 2.5 || (d.pixelArraySize.width <= 1600 && d.pixelArraySize.height <= 1200) ->
+                    assigned[d.id] = LensKind.MACRO
+                d.dfovDeg >= 92f ->
+                    assigned[d.id] = LensKind.ULTRA_WIDE
+                d.dfovDeg <= 32f ->
+                    assigned[d.id] = LensKind.TELE_5X
+                d.dfovDeg <= 55f ->
+                    assigned[d.id] = LensKind.TELE_2X
+                else ->
+                    assigned[d.id] = LensKind.MAIN
+            }
+        }
+
+        return devices.map { d ->
+            when {
+                d.facing == CameraCharacteristics.LENS_FACING_FRONT -> {
+                    val isVirtual = d.maxDigitalZoom > 15f
+                    d.copy(
+                        lensKind = if (isVirtual) LensKind.LOGICAL_VIRTUAL else LensKind.FRONT,
+                        logicalCameraType = if (isVirtual) 6 else 0
+                    )
+                }
+                d.id in assigned -> d.copy(lensKind = assigned[d.id]!!, logicalCameraType = 0)
+                else -> {
+                    val logicalKind = when {
+                        d.id == "7" || d.id == "9" -> LensKind.LOGICAL_BOKEH
+                        d.maxDigitalZoom >= 40f -> LensKind.LOGICAL_SAT
+                        else -> LensKind.LOGICAL_VIRTUAL
+                    }
+                    d.copy(
+                        lensKind = logicalKind,
+                        logicalCameraType = if (logicalKind == LensKind.LOGICAL_BOKEH) 1 else 2
+                    )
+                }
+            }
+        }
+    }
+
+    fun resolveZoom(
+        requestedRatio: Float,
+        devices: List<CamDeviceInfo>,
+        preferSat: Boolean,
+        satAvailable: Boolean,
+        isVideo: Boolean
+    ): ZoomResolution {
+        val ratio = requestedRatio.coerceIn(0.6f, if (preferSat && satAvailable) ZOOM_SAT_MAX else ZOOM_PUBLIC_MAX)
+        val satId = if (isVideo) {
+            devices.firstOrNull { it.roleId == TucanaRoles.VIDEO_SAT }?.id
+                ?: devices.firstOrNull { it.id == "8" && !it.isStandalone }?.id
+        } else {
+            devices.firstOrNull { it.roleId == TucanaRoles.PHOTO_SAT }?.id
+                ?: devices.firstOrNull { it.id == "6" && !it.isStandalone }?.id
+        }
+
+        if (preferSat && satAvailable && satId != null) {
+            return ZoomResolution(
+                cameraId = satId,
+                lensKind = lensForDisplayRatio(ratio),
+                requestedRatio = ratio,
+                effectiveDeviceZoom = ratio,
+                usingSat = true
+            )
+        }
+
+        val uw = devices.firstOrNull { it.lensKind == LensKind.ULTRA_WIDE && it.isStandalone }
+        val main = devices.firstOrNull { it.lensKind == LensKind.MAIN && it.isStandalone } ?: devices.firstOrNull()
+        val tele2x = devices.firstOrNull { it.lensKind == LensKind.TELE_2X && it.isStandalone }
+        val tele5x = devices.firstOrNull { it.lensKind == LensKind.TELE_5X && it.isStandalone }
+
+        return when {
+            ratio <= ZOOM_UW_MAX && uw != null -> ZoomResolution(
+                cameraId = uw.id,
+                lensKind = LensKind.ULTRA_WIDE,
+                requestedRatio = ratio,
+                effectiveDeviceZoom = (ratio / 0.6f).coerceIn(1.0f, uw.maxDigitalZoom),
+                usingSat = false
+            )
+            ratio >= ZOOM_TELE_5X_MIN && tele5x != null -> ZoomResolution(
+                cameraId = tele5x.id,
+                lensKind = LensKind.TELE_5X,
+                requestedRatio = ratio,
+                effectiveDeviceZoom = (ratio / 5.0f).coerceIn(1.0f, tele5x.maxDigitalZoom),
+                usingSat = false
+            )
+            ratio >= ZOOM_TELE_2X_MIN && tele2x != null -> ZoomResolution(
+                cameraId = tele2x.id,
+                lensKind = LensKind.TELE_2X,
+                requestedRatio = ratio,
+                effectiveDeviceZoom = (ratio / 2.0f).coerceIn(1.0f, tele2x.maxDigitalZoom),
+                usingSat = false
+            )
+            else -> ZoomResolution(
+                cameraId = main?.id ?: "0",
+                lensKind = LensKind.MAIN,
+                requestedRatio = ratio,
+                effectiveDeviceZoom = ratio.coerceIn(1.0f, main?.maxDigitalZoom ?: 10.0f),
+                usingSat = false
+            )
+        }
+    }
+
+    private fun lensForDisplayRatio(ratio: Float): LensKind = when {
+        ratio <= ZOOM_UW_MAX -> LensKind.ULTRA_WIDE
+        ratio >= ZOOM_TELE_5X_MIN -> LensKind.TELE_5X
+        ratio >= ZOOM_TELE_2X_MIN -> LensKind.TELE_2X
+        else -> LensKind.MAIN
+    }
+}

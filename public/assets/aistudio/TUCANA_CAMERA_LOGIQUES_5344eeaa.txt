@@ -1,0 +1,1350 @@
+TUCANA — LOGIQUES COMPLETES DE LA CAMERA (implementation de chaque fonctionnalite et mode)
+================================================================================================
+Fichier unique — synthese operationnelle de ETAPE1 a ETAPE5 (tucana / Mi CC9 Pro / Mi Note 10,
+ROM portee Android 16, MiuiCamera com.android.camera v4.3 SDK 29, HAL CamX Qualcomm).
+Sources : ETAPE1..ETAPE5 et annexes dans /storage/emulated/0/Download/ (preuves detaillees).
+Aucune valeur n'est inventee : les elements non prouves sont marques UNVERIFIED.
+Trois niveaux d'acces sont utilises partout dans ce document :
+  [PUBLIC]    accessible a une app tierce installee normalement (API camera2/CameraX publiques)
+  [PRIV]      necessite priviliegement (priv-app + privapp-permissions + whitelist hiddenapi)
+              sur cette ROM roote (module Magisk) — ou un acces root equivalent
+  [HAL]       code dans le HAL vendor / libs CamX // inatteignable depuis une app ; l'app ne peut
+              que demander (vendor tags, sessionType, formats) et lire le resultat
+Principe : une app ne code AUCUN algorithme photo avance (ils n'existent pas dans l'APK) ; elle
+pilote la HAL par vendor tags + types de session, ou replique en PUBLIC ce qui est repliquable.
+
+================================================================================================
+0. LECTURE RAPIDE / ORDRE DE CONSTRUCTION
+================================================================================================
+1) Detecter les cameras (section 2) : 15 IDs -> 6 lentilles + 9 devices logiques.
+2) Ouvrir une session camera2 (section 3) : mode NORMAL=0 en PUBLIC, modes MIUI_* en PRIV.
+3) Pour chaque mode/fonction, suivre son bloc (section 4) : capacite -> device -> mode session ->
+   vendor tags -> ce que fait la HAL -> repli public -> etapes.
+4) Si version privilegiee : installer le module (section 6) et activer les vendor tags (section 2.3).
+5) Table des modes session : section 5. Table complete des 391 vendor tags : section 10.
+6) Pieges : section 8. Checklist de validation : section 9.
+
+================================================================================================
+1. MODELE MATERIEL ET TABLE DE DECISION
+================================================================================================
+1.1 Les 6 objectifs physiques
+  - MAIN (wide)   : Samsung S5KHMX 108 MP, expose 27 MP binne 6016x4512, 6.74 mm f/1.69,
+                    capteur 9.6256x7.2192 mm (role 0, device 0)
+  - FRONT         : Samsung S5KGD1 32 MP, expose 8 MP binne 3280x2464, 3.85 mm f/2.0,
+                    5.2480x3.9424 mm (role 1, device 1) ; max theorique 6528x4896 (32 MP, QCFA)
+  - TELE 2x       : Samsung S5K2L7 12 MP, 4032x3024, 8.16 mm f/2.0, 5.6448x4.2336 mm (role 20, device 2)
+  - ULTRA-WIDE    : Sony IMX350 20 MP, 5184x3880, 2.35 mm f/2.2, 5.1840x3.8800 mm (role 21, device 3)
+  - MACRO         : OmniVision OV02A10 2 MP, 1600x1200, 1.94 mm f/2.4, 1.7920x1.3440 mm (role 22, device 4)
+  - TELE 5x       : OmniVision OV08A10 8 MP, 3264x2448, 8.74 mm f/2.0, 3.2901x2.4676 mm (role 23, device 5)
+  OIS : tele 5x (TeleOisSupported) ; pas d'OIS sur 2x (verifie sur dumpsys, ETAPE1).
+  Focus : macro a focus fixe court ; les autres AF (CONTROL_AF_AVAILABLE_MODES a verifier device par device).
+
+1.2 Les 15 devices HAL (CameraManager.getCameraIdList() = "0".."14")
+  ID  Role  LT  Face   Base   Zoom   Signification (role Xiaomi)
+  0   0     0   BACK   main   1..10  MAIN (S5KHMX)                 -> lentille
+  1   1     0   FRONT  front  1..10  FRONT (S5KGD1)                -> lentille
+  2   20    0   BACK   tele2x 1..10  TELE 2x (S5K2L7)              -> lentille
+  3   21    0   BACK   UW     1..10  ULTRA-WIDE (IMX350)           -> lentille
+  4   22    0   BACK   macro  1..10  MACRO (OV02A10)               -> lentille
+  5   23    0   BACK   tele5x 1..10  TELE 5x (OV08A10)             -> lentille
+  6   60    2   BACK   main   1..50  PHOTO_SAT (logique photo multi-capteurs)
+  7   61    1   BACK   tele2x 1..10  BOKEH (portrait, base tele2x)
+  8   62    2   BACK   main   1..50  VIDEO_SAT (logique video multi-capteurs)
+  9   63    1   BACK   main   1..10  ULTRA_WIDE_BOKEH (logique bokeh UW)
+  10  120   2   BACK   main   1..50  TRIPLE_SAT (logique 3 capteurs)
+  11  180   2   BACK   main   1..50  STANDALONE_SAT
+  12  100   6   BACK   main   1..50  VIRTUAL_BACK
+  13  101   6   FRONT  front  1..50  VIRTUAL_FRONT
+  14  102   6   BACK   main   1..50  PARALLEL_VIRTUAL
+  (LT = org.codeaurora.qcamera3.logicalCameraType : 0 standalone, 1/2/6 logiques.)
+  Remarque : les caractéristiques des devices logiques dupliquent celles de leur base (focale,
+  capteur, resolution) ; seul le maxZoom (50) et le role les distinguent.
+
+1.3 Constant de roles (Camera2CompatAdapterRole, ETAPE2 4.3)
+  MAIN_BACK=0, MAIN_FRONT=1, TELE=20, ULTRA_WIDE=21, MACRO=22, TELE_4X=23, MACRO_2X=24, DEPTH=25,
+  FRONT_AUX=40, PHOTO_SAT=60, BOKEH=61, VIDEO_SAT=62, ULTRA_WIDE_BOKEH=63, PIP=64,
+  FRONT_SAT=80, FRONT_BOKEH=81, VIRTUAL_BACK=100, VIRTUAL_FRONT=101, PARALLEL_VIRTUAL=102,
+  TRIPLE_SAT=120, STANDALONE_SAT=180.
+  Sur tucana, seuls les roles du tableau 1.2 sont presents (verifie : vendor.camera.remapid
+  "0 1 20 21 22 23 60 61 62 63 100 101 102 120 180" = liste des roles presents, sans effet sur
+  l'enumeration).
+
+1.4 Ordre de priorite pour identifier une camera
+  1) [PRIV] vendor tag com.xiaomi.cameraid.role.cameraId (Integer) ou .cameraIds (int[]) ;
+     + org.codeaurora.qcamera3.logicalCameraType.logical_camera_type (Byte).
+  2) [PUBLIC] heuristique par caracteristiques (section 2.4) — fiable sur tucana.
+  3) [PUBLIC] table fixe (fallback) : 0 main, 1 front, 2 tele 2x, 3 UW, 4 macro, 5 tele 5x,
+     6/8/10/11 SAT, 7 bokeh, 9 UW bokeh, 12/13/14 virtuels.
+
+================================================================================================
+2. DETECTION DES CAMERAS (a coder une fois, sert a tous les modes)
+================================================================================================
+2.1 Enumeration [PUBLIC]
+  CameraManager cm = (CameraManager) ctx.getSystemService(Context.CAMERA_SERVICE);
+  String[] ids = cm.getCameraIdList();          // 15 sur tucana (0..14)
+  Pour chaque id : CameraCharacteristics c = cm.getCameraCharacteristics(id);
+
+2.2 Lecture de base [PUBLIC] (cles a lire pour chaque device)
+  LENS_FACING, LENS_INFO_AVAILABLE_FOCAL_LENGTHS, LENS_INFO_AVAILABLE_APERTURES,
+  SENSOR_INFO_PHYSICAL_SIZE, SENSOR_INFO_PIXEL_ARRAY_SIZE, SENSOR_INFO_ACTIVE_ARRAY_SIZE,
+  SCALER_AVAILABLE_MAX_DIGITAL_ZOOM, CONTROL_ZOOM_RATIO_RANGE (API 30+),
+  LENS_INFO_MINIMUM_FOCUS_DISTANCE, LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION,
+  CONTROL_AF_AVAILABLE_MODES, REQUEST_AVAILABLE_CAPABILITIES,
+  SCALER_STREAM_CONFIGURATION_MAP, SENSOR_INFO_SENSITIVITY_RANGE,
+  SENSOR_INFO_EXPOSURE_TIME_RANGE, FLASH_INFO_AVAILABLE.
+  NE PAS compter sur : REQUEST_AVAILABLE_CAPABILITIES_LOGICAL_MULTI_CAMERA (absent des 15 devices),
+  getPhysicalCameraIds() (vide/inexploitable, cle physicalIds non exposee).
+
+2.3 Lecture des vendor tags nommes [PRIV] (constructeur cache par reflexion)
+  // refs : ETAPE2 §10.2 ("Cannot find/call Key constructor: ")
+  fun camKey(name: String, type: Class<*>): CameraCharacteristics.Key<*> {
+      val c = CameraCharacteristics.Key::class.java
+          .getDeclaredConstructor(String::class.java, Class::class.java)
+      c.isAccessible = true
+      return c.newInstance(name, type) as CameraCharacteristics.Key<*>
+  }
+  // idem CaptureRequest.Key(name, Class) et CaptureResult.Key(name, Class)
+  Exemples : camKey("com.xiaomi.cameraid.role.cameraId", Int::class.java) -> Int
+             camKey("com.xiaomi.cameraid.role.cameraIds", IntArray::class.java) -> int[]
+             camKey("com.xiaomi.qcfa.supported", Boolean::class.java)
+             camKey("org.codeaurora.qcamera3.logicalCameraType.logical_camera_type", Byte::class.java)
+  Sans whitelist hiddenapi, ces constructeurs levent une exception (NoSuchMethodException ou
+  IllegalAccessException selon SDK) -> utiliser le repli 2.4.
+
+2.4 Heuristique de classification [PUBLIC] (ETAPE1 §4.3)
+  Pour chaque device :
+    a) FRONT si LENS_FACING==FRONT ; sinon BACK (ignorer EXTERNAL).
+    b) diagMM = hypot(physW, physH)
+       dFOV   = 2*atan(diagMM / (2*focal)) * 180/PI
+       equiv35 = focal * 43.2666153 / diagMM
+       pixels = pixelArray.w * pixelArray.h
+    c) Signature = (round(focal,2), round(physW,2), round(physH,2), round(aperture,2)).
+       Les devices qui partagent une signature = meme lentille (variantes logiques).
+       Garder comme "lentille" celui qui a le maxZoom le plus petit (standalone) ;
+       les autres = variantes/modules (SAT, bokeh, virtuel...).
+    d) Classer les BACK uniques par dFOV decroissant :
+         dFOV max (~108°)                        -> ULTRA_WIDE   (ici 3)
+         dFOV min (~26.5°, 3264x2448)            -> TELE LONG    (ici 5, "5x")
+         2e dFOV min (~46.8°, 4032x3024)         -> TELE 2x      (ici 2)
+         plus grand pixelArray (6016x4512)       -> MAIN         (ici 0)
+         petit capteur (diag<2.5mm ou <=1600x1200) -> MACRO      (ici 4)
+    e) Ordonner pour l'UI : [UW, MAIN, TELE2x, TELE5x, MACRO] + FRONT.
+
+2.5 Pseudo-code Kotlin (inventaire complet)
+  data class CamInfo(val id: String, val role: Int, val lt: Int, val facing: Int,
+                     val focal: Float, val aperture: Float,
+                     val pixelW: Int, val pixelH: Int, val maxZoom: Float,
+                     val minFocus: Float)
+  fun inventory(cm: CameraManager): List<CamInfo> = cm.cameraIdList.map { id ->
+      val c = cm.getCameraCharacteristics(id)
+      val role = runCatching {
+          c.get(vCharKey("com.xiaomi.cameraid.role.cameraId", Int::class.java)) ?: -1
+      }.getOrDefault(-1)
+      val lt = runCatching {
+          c.get(vCharKey("org.codeaurora.qcamera3.logicalCameraType.logical_camera_type",
+                         Byte::class.java))?.toInt() ?: 0
+      }.getOrDefault(0)
+      CamInfo(id, role, lt,
+          c.get(CameraCharacteristics.LENS_FACING)!!,
+          c.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)!![0],
+          c.get(CameraCharacteristics.LENS_INFO_AVAILABLE_APERTURES)!![0],
+          c.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE)!!.width,
+          c.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE)!!.height,
+          c.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM) ?: 10f,
+          c.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0f)
+  }
+  // => ensuite : filtrer lt==0 pour les 6 lentilles (ou role<60), construire roleToId.
+
+================================================================================================
+3. SOCLE CAMERA2 (pipeline commun a tous les modes)
+================================================================================================
+3.1 Ouverture
+  cm.openCamera(id, StateCallback, handler) — verifier les permissions runtime avant.
+  En cas de CameraAccessException : afficher message, retry borne.
+
+3.2 Formats et tailles [PUBLIC]
+  - Preview : choisir dans SCALER_STREAM_CONFIGURATION_MAP (PRIV/PRIVATE ou YUV_420_888) une
+    taille ~16:9 <= 1920x1080 (le preview 4:3 1440x1080 peut aussi convenir).
+  - Photo JPEG : ImageFormat.JPEG, taille max = pixelArray (6016x4512 main), lue via
+    StreamConfigurationMap.getOutputSizes(ImageFormat.JPEG).
+  - RAW : s'il existe (ImageFormat.RAW_SENSOR dans les capacites) -> DngCreator + EXIF.
+  - Video : MediaRecorder (ou MediaCodec+ImageReader si besoin de filtres) ; lire les tailles
+    video dans SCALER_STREAM_CONFIGURATION_MAP / profils CamcorderProfile.
+  - Ne pas melanger plus de 3 sorties simultanees sans verifier les limites du device
+    (preview + JPEG + (option RAW) est le cas standard).
+
+3.3 Creation de session (avec sessionType = mode d'operation)
+  // API publique : android.hardware.camera2.params.SessionConfiguration(int sessionType,
+  //                     List<OutputConfiguration> outputs, Executor exec, StateCallback cb)
+  val outs = mutableListOf(OutputConfiguration(previewSurface),
+                           OutputConfiguration(jpegReader.surface))
+  val cfg = SessionConfiguration(32769 /* MIUI_BACK */, outs, executor, sessionCallback)
+  // cfg.sessionParameters = requestBuilder.build()  // optionnel (CaptureRequest initial)
+  cameraDevice.createCaptureSession(cfg)
+  En [PUBLIC] : sessionType = SESSION_TYPE_NORMAL (0) ou SESSION_TYPE_HIGH_SPEED (1, constrained)
+  ou SESSION_TYPE_REPROCESSABLE (2) ; les valeurs MIUI_* (32769+) sont a tester (section 4).
+  Trace dans MiuiCamera (ETAPE2) : V28Utils.createCaptureSessionWithSessionConfiguration
+  -> CompatibilityUtils -> SessionConfiguration(int, ...) -> CameraDevice.createCaptureSession.
+
+3.4 Requete de capture (base commune)
+  val b = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW)
+  b.addTarget(previewSurface)
+  // 3A : CONTROL_MODE = AUTO, CONTROL_AE_MODE = ON, CONTROL_AF_MODE = CONTINUOUS_PICTURE,
+  //      CONTROL_AWB_MODE = AUTO, CONTROL_AE_EXPOSURE_COMPENSATION = 0
+  // zoom : b.set(CameraCharacteristics.SCALER_CROP_REGION (via SCALER_CROP_REGION), crop)
+  // flash : CONTROL_AE_MODE = ON_ALWAYS_FLASH ou FLASH_MODE = SINGLE (selon device)
+  // mode lune/AI/etc : voir section 4.
+  session.setRepeatingRequest(b.build(), captureCallback, handler)
+
+3.5 Cycle photo (commun)
+  1. (option) precapture AE/AF : TEMPLATE_STILL_CAPTURE avec AE_PRECAPTURE_TRIGGER START,
+     AF_TRIGGER START (ou CONTROL_AF_MODE CONTROL) puis attendre CONVERGENCE.
+  2. b = device.createCaptureRequest(TEMPLATE_STILL_CAPTURE) ; b.addTarget(jpegSurface) ;
+     recopier les cles du preview (crop, flutter, etc.) + reglages specifiques au mode.
+     // option : b.set(CONTROL_ENABLE_ZSL...) ou ZSL_CAPTURE_MODE en PRIV.
+  3. session.capture(b.build(), CaptureCallback, handler).
+  4. OnImageAvailable -> bytes = buffer ; lire EXIF (ExifInterface) ; ajouter XMP (option) ;
+     ecrire dans MediaStore(Images, RELATIVE_PATH Pictures/…) ; ne pas ecrire de fichier
+     arbitraire hors scoped storage.
+  5. Fermer ImageReader / libérer buffers ; afficher dans la galerie (Intent ou Thumbnail).
+
+3.6 Video (commun)
+  - MediaRecorder : setCamera(device) (ou Surface) + prepare() ; RECORD_CONTROL pause/resume ;
+    mode HIGH_SPEED = session contrainte (createConstrainedHighSpeedCaptureSession) ;
+    EIS : CONTROL_VIDEO_STABILIZATION_MODE ON si expose.
+  - Arreter proprement : recorder.stop() puis session.close()/device.close().
+  - Audio : RECORD_AUDIO ; localization etc. Voir bloc 4.17.
+
+3.7 Permissions + stockage [PUBLIC]
+  CAMERA (runtime), RECORD_AUDIO (video son), ACCESS_FINE_LOCATION (option geotag EXIF),
+  READ_MEDIA_IMAGES / READ_MEDIA_VIDEO (cible recente ; pas WRITE_EXTERNAL_STORAGE),
+  FOREGROUND_SERVICE (+ type camera/mediaProjection si service de capture prolonge),
+  POST_NOTIFICATIONS (si service). Foreground Service camera : Android 14+ exige le type
+  foregroundServiceType="camera" (et "mediaProjection" si capture d'ecran).
+  Stockage : MediaStore (RELATIVE_PATH) ou FileProvider ; jamais de chemin absolu legacy.
+
+================================================================================================
+4. FONCTIONNALITES ET MODES — LOGIQUES DETAILLEES
+================================================================================================
+Chaque bloc : [Capacite] [Device] [Mode session] [Vendor tags] [HAL] [Repli PUBLIC] [Etapes].
+
+4.1 PHOTO NORMALE (27 MP binned) [PUBLIC]
+  Capacite : standard (aucun tag requis).
+  Device : role 0 (id 0), ou SAT si le mode l'utilise (4.3).
+  Mode session : 0 (NORMAL) en PUBLIC ; MIUI_BACK=32769 en PRIV pour le pipeline MIUI.
+  Logique : TEMPLATE_STILL_CAPTURE, taille JPEG max = 6016x4512 (main) ; pour 4000x3000 etc.
+  choisir la taille la plus proche du 4:3 voulu dans la map. Pas de traitement custom.
+  Note : le JPEG sort du HAL deja traite (le HAL applique les algos par defaut).
+
+4.2 ULTRAPIXEL / HAUTE RESOLUTION 108 MP (QCFA) [PRIV + HAL]
+  Capacite [PRIV] : com.xiaomi.qcfa.supported (Boolean) ; details dans
+    org.codeaurora.qcamera3.quadra_cfa.activeArraySize (Size) et
+    ...availableStreamConfigurations (int[]) ; tailles exposees via
+    com.xiaomi.scaler.availableStreamConfigurations / availableSuperResolutionStreamConfigurations.
+  Device : 0 (main) ; mode QCFA.
+  Modes session : QCFA=32775, ALGO_UP_QCFA=36865, NORMAL_ULTRA_PIXEL_PHOTOGRAPHY=33011,
+    PROFESSIONAL_ULTRA_PIXEL_PHOTOGRAPHY=33013, ALGO_UP_MANUAL_ULTRA_PIXEL=36871,
+    ULTRA_PIXEL_SELF=36873 (front, indice 0=FRONT_32M).
+    Indices UltraPixel (CameraCapabilities) : FRONT_32M=0, REAR_48M=1, REAR_64M=2,
+    REAR_108M=3, REAR_50M=4, REAR_100M=5. Valeurs de pref UltraPixel :
+    OFF ; "REAR_0x1"=64M ; "REAR_0x2"=48M ; "REAR_0x3"=108M ; "REAR_0x4"=AI 108M ;
+    "REAR_0x5"=50M ; "REAR_0x6"=AI 100M ; "FRONT_0x1"=32M.
+  Vendor tags request : CONTROL_ENABLE_REMOSAIC=xiaomi.remosaic.enabled (Boolean),
+    ULTRA_PIXEL_PORTRAIT_ENABLED=xiaomi.superportrait.enabled,
+    SUPER_RESOLUTION_ENABLED=xiaomi.superResolution.enabled,
+    MFNR_ENABLED=xiaomi.mfnr.enabled / MFNR_FRAME_NUM=xiaomi.mfnr.frameNum,
+    SW_MFNR_ENABLED=xiaomi.swmf.enabled,
+    POST_PROCESS_CROP_REGION=xiaomi.superResolution.cropRegionMtk.
+  Vendor tags result : CONTROL_ENABLE_REMOSAIC, REMOSAIC_DETECTED=xiaomi.remosaic.detected,
+    IS_SR_ENABLE=xiaomi.superResolution.enabled.
+  HAL : com.qti.node.remosaic + useFeatureForQCFA=1 / exposeFullSizeForQCFA=FALSE
+    (camxoverridesettings.txt) ; config almalence_sr_params_wide-108M-remosaic.config ;
+    minReprocessInput 6016x4512.
+  Repli PUBLIC : pas de 108 MP re-el, le max est 6016x4512 (27 MP) ; ne pas promettre 108 MP.
+  Etapes [PRIV] : lire IS_QCFA_SENSOR ; creer une session sessionType=32775 avec la surface
+    de la taille QCFA (lire QCFA_STREAM_CONFIGURATIONS) ; dans la requete mettre
+    CONTROL_ENABLE_REMOSAIC=true ; verifier REMOSAIC_DETECTED dans les resultats ; sauvegarder.
+  Piege : ne pas passer ces session types sans whitelist/priv-app : verifier au prealable
+    que createCaptureSession ne leve pas IllegalArgumentException (UNVERIFIED sur cette ROM).
+
+4.3 SAT / FUSION MULTI-CAPTEURS (photo, video, triple) [PRIV + HAL]
+  Capacite [PRIV] : SUPPORT_SAT_FUSION_SHOT=xiaomi.capturefusion.supportCPFusion,
+    SUPPORT_SAT_PIP=com.xiaomi.camera.supportedfeatures.satPip,
+    SUPPORT_ZOOM_RATIO_TAG=xiaomi.capabilities.isZoomRatioSupported,
+    SUPPORT_PHYSIC_CAMERA_ID=xiaomi.capabilities.isPhyicalMultiCameraSupported,
+    EXTENDED_MAX_ZOOM_CAPS=org.codeaurora.qcamera3.platformCapabilities.ExtendedMaxZoom,
+    SAT_ZOOM_SPLINE=com.xiaomi.camera.satZoomSpeed.satZoomSpeed,
+    FAKE_SAT_YUV_SIZE/FAKE_SAT_JPEG_SIZE/FAKE_SAT_STREAM_CONFIGURATION,
+    SUPPORTED_VIDEO_SAT_QUALITY_RANGE=com.xiaomi.videosat.supportedRange,
+    ADAPTIVE_SNAPSHOT_SIZE_IN_SAT_MODE_SUPPORTED=com.xiaomi.capabilities.satAdaptiveSnapshotSizeSupported,
+    CAM_CALIBRATION_DATA=com.xiaomi.camera.algoup.dualCalibrationData,
+    SAT_FUSION_SHOT_CALIBRATION_INFO=com.xiaomi.camera.dualcal.info.dataInfo.
+  Device : SAT photo -> 6 (role 60) ou 10 (role 120) ou 11 (role 180) ; SAT video -> 8 (role 62) ;
+    UW bokeh -> 9 (role 63) ; virtuels 12/13/14.
+  Modes session : MIUI_BACK=32769 (photo), VIDEO=32772 (video SAT), ALGO_UP_SAT=36866,
+    ALGO_UP_DUAL_BOKEH=36864, ALGO_UP_SINGLE_BOKEH=36867, TRIPLE... via 120/180 devices.
+  Vendor tags request : SAT_IS_ZOOMING=xiaomi.satIsZooming.satIsZooming,
+    TARGET_ZOOM=xiaomi.sat.targetzoom, SAT_FALLBACK_ENABLE=xiaomi.smoothTransition.fallback,
+    SAT_FALLBACK_DISABLE=xiaomi.smoothTransition.disablefallback,
+    ST_FAST_ZOOM_IN=xiaomi.smoothTransition.fastZoomIn,
+    CONTROL_SAT_FUSION_SHOT=xiaomi.capturefusion.isFusionOn,
+    SAT_ULTRA_WIDE_LENS_DISTORTION_CORRECTION_ENABLE=xiaomi.distortion.ultraWideDistortionEnable,
+    EXTENDED_MAX_ZOOM=org.codeaurora.qcamera3.sessionParameters.ExtendedMaxZoom.
+  Vendor tags result : FAKE_SAT_ENABLE=xiaomi.FakeSat.enabled,
+    SAT_FALLBACK_DETECTED=xiaomi.smoothTransition.detected,
+    SAT_MATER_CAMERA_ID=xiaomi.smoothTransition.masterCameraId,
+    SAT_MASTER_PHYSICAL_CAMERA_ID=xiaomi.smoothTransition.physicalCameraId,
+    SAT_FUSION_SHOT_PIPELINE_READY=xiaomi.capturefusion.isPipelineReady,
+    REAL_BV=xiaomi.sat.real.bv, SAT_DBG_INFO=xiaomi.sat.dbg.satDbgInfo,
+    SAT_FALLBACKROLE=xiaomi.smoothTransition.fallbackRole,
+    ZOOM_MAP_ROI=xiaomi.smoothTransition.mapROI.
+  HAL : multiCameraEnable=TRUE, enableNCSService=TRUE, multiCameraFrameSync=1 (CamX) ;
+    node.stich QTI, arcsoft multicam_snapshot_fusion, libarcmulticamsat, libswregistrationalgo.
+  Repli PUBLIC : pas de fusion multi-capteurs. Faire du "multi-lentilles logiciel" :
+    choisir le bon device physique selon le ratio (4.4) ; pour un effet SAT, prendre
+    la photo sur chaque lentille et fusionner (alignement + blend) en post-processing.
+  Etapes [PRIV] : ouvrir le device SAT (6/10/11), session MIUI_BACK/ALGO_UP_SAT, ajouter les
+    surfaces photo ; dans la requete : TARGET_ZOOM=ratio courant, SAT_IS_ZOOMING=true pendant
+    un changement de zoom, CONTROL_SAT_FUSION_SHOT=true pour une photo fusion ; lire les
+    resultats (SAT_MATER_CAMERA_ID, SAT_FUSION_SHOT_PIPELINE_READY) pour l'UI.
+
+4.4 ZOOM HYBRIDE (choix multi-lentilles + plages) [PUBLIC possible ; PRIV pour la version fine]
+  Constantes MiuiCamera (HybridZoomingSystem) :
+    RATIO_MACRO=0, RATIO_ULTR=0, RATIO_NONE=1, WIDE=1, 2X=2, 3X=3, 5X=5, 6X=6, 10X=10, 30X=30 ;
+    FLOAT_ULTRA_WIDE_ZOOM_MAX=6 (au-dela de 6x plus d'UW) ;
+    FLOAT_MOON_MODE_ZOOM_MAX=20 (mode lune) ;
+    FLOAT_ZOOM_RATIO_ULTRA_TELE_THRESHHOLD=3.7 (bascule vers ultra-tele/5x) ;
+    TOLERANCE=0.01 ; sources de fusion (SatMaterCameraId) : ULTRA_WIDE=1, WIDE=2, TELE=3, ULTRA_TELE=4.
+  Logique de selection (recommande, "pickDevice") :
+    ratio <= 1.0x : UW (id 3) si dispo ; sinon main
+    1.0x < ratio < 2.0x : MAIN (id 0), crop/zoom digital
+    2.0x <= ratio < 3.7x : TELE 2x (id 2) (plage [2, ~3.7]) ; sinon TELE 5x a 5x
+    3.7x <= ratio < 5.0x : TELE 5x (id 5) (l'ultra-tele est le 5x sur tucana)
+    5.0x <= ratio <= 10x : TELE 5x + zoom digital (max 10x du 5x ; 30x via SAT si PRIV)
+    mode lune : ratio <= 20x sur tele 5x (config almalence tele4x_moon/zoom20x/30x/40x)
+    macro : device 4 (ou mode macro du main via tags en PRIV).
+    SAT [PRIV] : au-dela du seuil (ou en continu si le mode l'est), ouvrir le device SAT et
+    pousser TARGET_ZOOM (plage 1..50).
+  [PUBLIC] : re-selectionner dynamiquement le device aux seuils (close/reopen session) ;
+    zoom numerique = SCALER_CROP_REGION (ou CONTROL_ZOOM_RATIO API 30+). Frustration
+    a la bascule : accepter (pas de smooth transition sans HAL/PRIV).
+  [PRIV] : en plus, tags TARGET_ZOOM, SAT_IS_ZOOMING, fallback smoothTransition.
+
+4.5 MACRO [PUBLIC possible via device 4 ; PRIV pour le mode HAL du main]
+  Capacite [PRIV] : MACRO_ZOOM_FEATURE=xiaomi.capabilities.macro_zoom_feature,
+    MACRO_HDR_MUTEX=com.xiaomi.camera.supportedfeatures.isMacroMutexWithHdr.
+  Device : 4 (role 22) ; secours role 24 (non expose sur tucana).
+  Mode session : normal (0) ; mode UI "MACRO" fait par MiuiCamera (camera-feature.xml order 10).
+  Vendor tag request : MACRO_MODE=xiaomi.MacroMode.enabled (Boolean) — sur le main en PRIV.
+  Composants MiuiCamera : ComponentConfigMacro (pref_camera_macro_scene_mode_key on/off),
+    ComponentRunningMacroMode.
+  Logique [PUBLIC] : ouvrir le device 4, resolutions 1600x1200 (4:3) ; focus fixe (minFocus
+    eleve) ; pas de zoom ; exposition auto ; proposer une bascule "MACRO" dediee.
+  Logique [PRIV] : ajouter xiaomi.MacroMode.enabled=true sur le device principal si le tag
+    MACRO_ZOOM_FEATURE est supporte ; verifier le mutex HDR (ne pas activer HDR en macro).
+
+4.6 PORTRAIT / BOKEH [PRIV pour le vrai bokeh HAL ; PUBLIC = flou logiciel]
+  Device : 7 (role 61 BOKEH), 9 (role 63 UW_BOKEH), 14 (PARALLEL_VIRTUAL) ; role 25 DEPTH non expose.
+  Mode session : ALGO_UP_SINGLE_BOKEH=36867, ALGO_UP_DUAL_BOKEH=36864 (et MIUI_BACK pour portrait).
+  Vendor tags request : SINGLE_CAMERA_BOKEH=xiaomi.bokeh.enabled (Boolean),
+    DUAL_BOKEH_ENABLE=xiaomi.bokehrear.enabled, BOKEH_F_NUMBER=xiaomi.bokeh.fNumberApplied,
+    PORTRAIT_LIGHTING=xiaomi.portrait.lighting, HDR_BOKEH_ENABLED=xiaomi.bokeh.hdrEnabled,
+    VIDEO_BOKEH_BACK_LEVEL=xiaomi.videoBokehParam.back (video),
+    VIDEO_BOKEH_FRONT_LEVEL=xiaomi.videoBokehParam.front,
+    VIDEO_BOKEH_ADJUEST / FRONT (capacites).
+  Vendor tags result : FRONT_SINGLE_CAMERA_BOKEH=xiaomi.bokeh.enabled,
+    REAR_BOKEH_ENABLE=xiaomi.bokehrear.enabled.
+  Capacites utiles : MI_DUAL_BOKEH_VENDOR=com.xiaomi.camera.supportedfeatures.bokehVendorID,
+    PORTRAIT_MASTER_ID/SLAVE_ID/OPTIMAL_SIZES/PICTURE_SIZE (xiaomi.camera.bokehinfo.*),
+    SUPER_PORTRAIT_SUPPORTED=...superportraitSupported,
+    MFNR_BOKEH_SUPPORTED=com.xiaomi.capabilities.mfnr_bokeh_supported,
+    XIAOMI_BOKEH_DEPTH_BUFFER_Size=com.xiaomi.camera.supportedfeatures.bokehDepthBufferSize,
+    PORTRAIT_LIGHTING_VERSION, SUPPORT_PORTRAIT_LIGHTING_ARRAY.
+  HAL : arcsoft capturebokeh / realtimebokeh, xiaomi mibokeh + mibokeh_712 (lib 51 Mo +
+    mibokeh_712_parameter.bin + opencl.bin), node.stich, MFNR bokeh.
+  Repli PUBLIC : pas de bokeh multi-capteurs. Options : mode portrait Camera2 simple (sans
+    flou), ou bokeh logiciel (segmentation personne = ML Kit/MediaPipe + flou gaussien).
+    Verifier la disponibilite de DEPTH_OUTPUT (peu probable ici).
+  Etapes [PRIV] : ouvrir 7 (bokeh), session 36867/36864, xiaomi.bokeh.enabled=true,
+    xiaomi.bokeh.fNumberApplied = valeur UI ; pour le HDR+portrait : xiaomi.bokeh.hdrEnabled.
+
+4.7 ULTRA GRAND-ANGLE + LDC (correction de distorsion) [PRIV]
+  Device : 3 (role 21) ; mode ultra wide. Composants MiuiCamera : ComponentConfigUltraWide
+    (prefs pref_ultra_wide_status, ...162, ...163).
+  Capacite : normale (device 3) ; LDC [PRIV] via tags.
+  Vendor tags request : NORMAL_WIDE_LENS_DISTORTION_CORRECTION_LEVEL=xiaomi.distortion.distortionLevelApplied
+    (sur main), ULTRA_WIDE_LENS_DISTORTION_CORRECTION_LEVEL=xiaomi.distortion.ultraWideDistortionLevel,
+    SAT_ULTRA_WIDE_LENS_DISTORTION_CORRECTION_ENABLE=xiaomi.distortion.ultraWideDistortionEnable,
+    CONTROL_DISTORTION_FPC_DATA=xiaomi.distortion.distortioFpcData.
+  Vendor tags result : ULTRA_WIDE_LENS_DISTORTION_CORRECTION_LEVEL,
+    DISTORTION_FPC_DATA=xiaomi.distortion.distortioFpcData.
+  HAL : LDC_table_src1.dat 48 128 016 o, LDC_table_src2.dat 34 185 027 o,
+    LDC_FPC_TUNING_DATA.bin, LDC_PACKDATA_VENDORID_0x01/0x07.bin, CFR_para_W/T_2x/T_4x/UW
+    (calibration fringe ?), golden_rear_dc_cal_{tt,wt,wu}.bin ; libalAILDC/alCFR/alhLDC
+    (public.libraries.txt) ; altek disto/depurple.
+  Repli PUBLIC : aucun tag -> image brute du device 3 (distorsion visible). Correction
+    possible a posteriori : remap geometrique maison avec les paramètres du capteur (focale,
+    modele de distorsion a estimer sur cible), ou ne pas corriger.
+  Logique [PRIV] : ouvrir 3, session normale, appliquer
+    ULTRA_WIDE_LENS_DISTORTION_CORRECTION_LEVEL=0..N (niveau défini par l'UI) ; pour SAT,
+    xiaomi.distortion.ultraWideDistortionEnable=true.
+
+4.8 HDR / HDR10 / VIDEO HDR [PRIV + HAL ; repli PUBLIC logiciel]
+  Capacite [PRIV] : SUPPORTED_HDR_TYPE=com.xiaomi.camera.supportedfeatures.supportedAlgoEngineHdr,
+    SUPPORT_FLASH_HDR=xiaomi.hdr.supportedFlashHdr, MI_HDR_SR_ENABLED=xiaomi.hdr.sr.enabled,
+    HDR10 (video) : org.codeaurora.qcamera3.sessionParameters.EnableMFHDR (request),
+    HDR_KEY_AVAILABLE_HDR_MODES_VIDEO (characteristics),
+    HDR_CHECKER_ENABLE/STATUS/SCENETYPE/ADRC (HDR checker).
+  Vendor tags request : HDR_ENABLED=xiaomi.hdr.enabled (Boolean),
+    HDR_MODE=xiaomi.hdr.hdrMode (int),
+    HDR_CHECKER_ENABLE=xiaomi.hdr.hdrChecker.enabled,
+    HDR_BRACKET_MODE=org.codeaurora.qcamera3.ae_bracket.mode (AE bracketing QTI),
+    HDR10_VIDEO=org.quic.camera2.streamconfigs.HDRVideoMode,
+    QCOM_VIDEO_HDR_ENABLED=org.codeaurora.qcamera3.sessionParameters.EnableMFHDR,
+    MI_HDR_SR_ENABLED=xiaomi.hdr.sr.enabled, HDR_BOKEH_ENABLED=xiaomi.bokeh.hdrEnabled.
+  Vendor tags result : HDR_CHECKER_EV_VALUES=xiaomi.hdr.hdrChecker (float[]),
+    HDR_CHECKER_SCENETYPE/ADRC, HDR_MODE=xiaomi.hdr.hdrMode,
+    IS_HDR_ENABLE=xiaomi.hdr.enabled, AI_HDR_DETECTED=xiaomi.hdr.hdrDetected,
+    HDR_MOTION_DETECTED=xiaomi.ai.misd.hdrmotionDetected.
+  Modes session : HDR10=32804 ; VIDEO_HDR=61442 (video) ; normal + HDR_ENABLED pour photo.
+  HAL : arcsoft node.hdr + hdr_ui9_params.config / hdrd_ui9_params.config ; qti stats ;
+    HDR checker (libxmi_hdr_checker absente de public.libraries -> interne HAL).
+  Repli PUBLIC : bracketing d'exposition (CONTROL_AE_EXPOSURE_COMPENSATION -2/0/+2 ou
+    CONTROL_AE_MODE + SENSOR_EXPOSURE_TIME en pro) sur 3 images, alignement + fusion en
+    Kotlin/C++ (ou simple fusion tonemap).
+  Etapes [PRIV] : pour la photo : HDR_ENABLED=true + HDR_MODE lu sur le HAL ;
+    verifier HDR_CHECKER_EV_VALUES / IS_HDR_ENABLE dans les resultats pour savoir s'il faut
+    exposer le bouton ; en video : mode 61442 ou HDR10 32804 + EnableMFHDR (si supporte).
+
+4.9 NUIT / SUPER_NIGHT / BASSE LUMIERE / CLEARSHOT [PRIV + HAL ; PUBLIC = expo longue]
+  Modes session : SUPER_NIGHT=32778, VIDEO_SUPER_NIGHT=32817, VIDEO_SUPER_NIGHT (video),
+    ALGO_UP_QCFA=36865, ALGO_UP_SAT=36866, AMBILIGHT=37632 (ecran de lumiere, pas photo),
+    ALGO_UP_HD=36868, ALGO_UP_NORMAL=36869.
+  Vendor tags request : SUPER_NIGHT_SCENE_ENABLED=xiaomi.supernight.enabled,
+    MIVI_SUPER_NIGHT_MODE=xiaomi.mivi.supernight.mode,
+    SUPERNIGHT_RAW_ENABLED=xiaomi.supernight.raw.enabled,
+    AMBILIGHT_MODE=xiaomi.super.night.mode, AMBILIGHT_AE_TARGET=xiaomi.super.night.target,
+    MFNR_ENABLED=xiaomi.mfnr.enabled (+ MFNR_FRAME_NUM=xiaomi.mfnr.frameNum, SW_MFNR_ENABLED),
+    MULTIFRAME_INPUTNUM=xiaomi.multiframe.inputNum,
+    HHT_ENABLED=xiaomi.hht.enabled, ON_TRIPOD_MODE=xiaomi.ai.misd.StateScene,
+    IS_LLS_NEEDED=com.qti.stats_control.is_lls_needed (request/result).
+  Capacite : MIVI_SUPER_NIGHT_SUPPORTED_MASK=xiaomi.capabilities.MIVISuperNightSupportMask,
+    SUPER_NIGHT_YUV_REPROCESS_SUPPORTED=xiaomi.capabilities.isNightYuvReprocSupported,
+    SUPER_NIGHT_LIMIT_STREAM=xiaomi.scaler.supernight.availableLimitStreamConfigurations.
+  Vendor tags result : SUPER_NIGHT_CHECKER_EV=xiaomi.supernight.checker,
+    SUPER_NIGHT_EXIF=xiaomi.ai.misd.SuperNightExif,
+    SUPER_NIGHT_SE_CAPTURE_TIME=xiaomi.ai.misd.SuperNightCaptureExpTime,
+    IS_LLS_NEEDED.
+  HAL : arcsoft superlowlight(raw), morpho_lowlight4.0*.xml (4 variantes), visidon
+    clear shot (libVDClearShot.so, params visidon_clearshot_params_algoup.xml) appelee par
+    l'app via libcom.xiaomi.camera.mianodejni.so (MIALGO_clearshot) ; enableOfflineNoiseReprocess=1,
+    minReprocessInput 6016x4512 (CamX).
+  Repli PUBLIC : expo longue (SENSOR_EXPOSURE_TIME + SENSOR_SENSITIVITY en pro, max selon capteur),
+    bracket court/long + fusion, denoise maison ; pas de mode "nuit" HAL.
+  Etapes [PRIV] : session 32778 ; ajouter la surface photo + (option) YUV internes ;
+    xiaomi.supernight.enabled=true ; verifier SUPER_NIGHT_CHECKER_EV dans les resultats ;
+    declencher xiaomi.supernight.raw.enabled=true si RAW veut ; l'image sort apres le
+    traitement HAL (peut etre longue : timeout UI, shutter son, progress).
+
+4.10 MFNR / HHT / RAFALE / AISHUTTER [PRIV + HAL]
+  Tags request : MFNR_ENABLED=xiaomi.mfnr.enabled, MFNR_FRAME_NUM=xiaomi.mfnr.frameNum,
+    SW_MFNR_ENABLED=xiaomi.swmf.enabled, HHT_ENABLED=xiaomi.hht.enabled,
+    BURST_CAPTURE_HINT=xiaomi.burst.captureHint, BURST_SHOOT_FPS=xiaomi.burst.shootFPS,
+    CONTROL_CAPTURE_FOR_MULTIFRAME_FRAME_INDEX=xiaomi.burst.curReqIndex,
+    CONTROL_CAPTURE_FOR_MULTIFRAME_FRAME_COUNT=xiaomi.burst.totalReqNum,
+    XIAOMI_AISHUTTER_FEATURE_ENABLED=xiaomi.aishutter.enabled,
+    XIAOMI_AISHUTTER_FEATURE_ENABLED_QCOM=xiaomi.ai.misd.motionCaptureEnabled,
+    ANCHOR_FRAME_TIMESTAMP=xiaomi.mfnr.anchorTimeStamp.
+  Tags result : MFNR_ENABLED, SW_MFNR_ENABLED, HHT_FRAMENUMBER=xiaomi.hht.frameNumber,
+    HHT_DISABLED=xiaomi.hht.disabled, AISHUT_EXIST_MOTION=xiaomi.aishutter.existmotion,
+    MI_MOTION_VELOCITY / MI_MOTION_SKIP_VELOCITY, ULTRA_WIDE_RECOMMENDED_RESULT.
+  Capacites : XIAOMI_AISHUTTER_SUPPORTED=xiaomi.aishutter.supported,
+    XIAOMI_PRECAPTUREAF_SUPPORTED=xiaomi.precaptureaf.supported.
+  Modes session : ALGO_UP_* (ex. 36869 ALGO_UP_NORMAL, 36866 SAT).
+  HAL : MFNR/HHT dans la HAL + arcsoft ; alignement/traitement natif.
+  Repli PUBLIC : rafale de N images (session.capture repetes ou repeating) + empilement
+    moyen/median (algorithme maison) ; limiter a 3-5 images et 12 MP pour la RAM.
+
+4.11 BEAUTE / RETOUCHE / BODY SLIM [PRIV + HAL ; PUBLIC = filtres maison]
+  Vendor tags request (miroir en result) : BEAUTY_LEVEL=xiaomi.beauty.beautyLevelApplied,
+    BEAUTY_SKIN_COLOR=xiaomi.beauty.skinColorRatio, BEAUTY_SLIM_FACE=xiaomi.beauty.slimFaceRatio,
+    BEAUTY_SKIN_SMOOTH=xiaomi.beauty.skinSmoothRatio,
+    BEAUTY_ENLARGE_EYE=xiaomi.beauty.enlargeEyeRatio, BEAUTY_NOSE=xiaomi.beauty.noseRatio,
+    BEAUTY_RISORIUS=xiaomi.beauty.risoriusRatio, BEAUTY_LIPS=xiaomi.beauty.lipsRatio,
+    BEAUTY_CHIN=xiaomi.beauty.chinRatio, BEAUTY_NECK=xiaomi.beauty.neckRatio,
+    BEAUTY_SMILE=xiaomi.beauty.smileRatio, BEAUTY_SLIM_NOSE=xiaomi.beauty.slimNoseRatio,
+    BEAUTY_HAIRLINE=xiaomi.beauty.hairlineRatio, BEAUTY_EYEBROW_DYE=xiaomi.beauty.eyeBrowDyeRatio,
+    BEAUTY_PUPIL_LINE=xiaomi.beauty.pupilLineRatio, BEAUTY_JELLY_LIPS=xiaomi.beauty.lipGlossRatio,
+    BEAUTY_BLUSHER=xiaomi.beauty.blushRatio, EYE_LIGHT_TYPE=xiaomi.beauty.eyeLightType,
+    EYE_LIGHT_STRENGTH=xiaomi.beauty.eyeLightStrength,
+    BEAUTY_HEAD_SLIM=xiaomi.beauty.headSlimRatio, BEAUTY_BODY_SLIM=xiaomi.beauty.bodySlimRatio,
+    BEAUTY_SHOULDER_SLIM=xiaomi.beauty.shoulderSlimRatio,
+    BEAUTY_LEG_SLIM=xiaomi.beauty.legSlimRatio, WHOLE_BODY_SLIM=xiaomi.beauty.oneKeySlimRatio,
+    BUTT_SLIM=xiaomi.beauty.buttPlumpSlimRatio, FACE_AGE_ANALYZE_ENABLED=xiaomi.faceGenderAndAge.enabled,
+    FACE_SCORE_ENABLED=xiaomi.faceScore.enabled.
+  Capacites : BEAUTY_VERSION=com.xiaomi.camera.supportedfeatures.beautyVersion,
+    BEAUTY_MAKEUP=...beautyMakeup, VIDEO_BEAUTY=...videoBeauty,
+    VIDEO_BEAUTY_FORCE_EIS=...videobeautyeis, VIDEO_BEAUTY_SCREENSHOT_SUPPORTED=...videobeautyscreenshot.
+  Tags result : BEAUTY_LEVEL..., STATISTICS_FACE_INFO=xiaomi.faceAnalyzeResult.result,
+    FACE_AGE/GENDER/FACESCORE/PROP.
+  HAL : arcsoft skinbeautifier/bodyslim/superportrait + beauty_ui9_intelligent_params.config,
+    body_slim_ui9_params.config, eyelineblush.cng, images UI.
+  Note : les libs JNI app correspondantes (camera_beauty_mpbase, camera_arcsoft_beautyshot,
+    beauty_jni) sont ABSENTES de cette image -> meme avec les tags, le rendu beauté repose sur
+    la HAL (peut etre partiel) ; UNVERIFIED.
+  Repli PUBLIC : aucun ; filtres/retouches maison (LUT, flou peau, warp) en post-traitement.
+
+4.12 FILTRES / LOOKS (photo & video) [PRIV pour le tag HAL ; PUBLIC via LUT maison]
+  Capacite : VIDEO_FILTER=com.xiaomi.camera.supportedfeatures.videofilter,
+    VIDEO_MASTER_FILTER=...superVideoFilterVersion,
+    VIDEO_COLOR_BENTENTION... (videoColorRetention*), COLOR_ENHANCE=...colorenhancement,
+    XIAOMI_AI_COLOR_CORRECTION_VERSION=...AIEnhancementVersion,
+    VIDEO_FILTER_ID=xiaomi.videofilter.filterApplied,
+    VIDEO_FILTER_COLOR_RETENTION_BACK=xiaomi.colorRetention.enable,
+    FRONT=xiaomi.colorRetention.frontEnable, MODES=xiaomi.colorRetention.value/frontValue,
+    COLOR_ENHANCE_ENABLED=xiaomi.colorenhancement.enabled.
+  Modes session : VIDEO_FILTER via MIUI_BACK/VIDEO ; VIDEO_BEAUTY=32777, etc.
+  HAL : filtres LUT/GL (assets filter 210 fichiers 21,2 Mo cote app) + HAL pour la video
+    (xiaomi.videofilter.*).
+  Repli PUBLIC : appliquer une LUT 3D en post-traitement (donnees PNG/texte embarquées ou
+    maison) sur l'image/video (GPU).
+
+4.13 PRO MODE (manuel) [PUBLIC : quasi complet ; PRIV : modes HAL 32771/36870..36872]
+  Mode session : MANUAL=32771 ; ALGO_UP_MANUAL_G7=36870, ALGO_UP_MANUAL_ULTRA_PIXEL=36871,
+    ALGO_UP_MANUAL=36872.
+  Composants MiuiCamera : ComponentManuallyContrast, DualLens, ET, EV, Focus, ISO, Saturation,
+    Sharpness, WB.
+  Vendor tags request : SELECT_PRIORITY=org.codeaurora.qcamera3.iso_exp_priority.select_priority,
+    ISO_EXP=org.codeaurora.qcamera3.iso_exp_priority.use_iso_exp_priority,
+    USE_ISO_VALUE=org.codeaurora.qcamera3.iso_exp_priority.use_iso_value,
+    USE_CUSTOM_WB=xiaomi.camera.awb.cct, SATURATION=org.codeaurora.qcamera3.saturation.use_saturation,
+    SHARPNESS_CONTROL=org.codeaurora.qcamera3.sharpness.strength,
+    CONTRAST_LEVEL=org.codeaurora.qcamera3.contrast.level,
+    EXPOSURE_METERING=org.codeaurora.qcamera3.exposure_metering.exposure_metering_mode.
+  Capacites : XIAOMI_SENSOR_INFO_SENSITIVITY_RANGE=xiaomi.sensor.info.sensitivityRange,
+    XIAOMI_SENSOR_INFO_EXPOSURE_RANGE=xiaomi.sensor.info.exposureTimeRange,
+    SHARPNESS_RANGE=org.codeaurora.qcamera3.sharpness.range,
+    HISTOGRAM_STATS_ENABLED=xiaomi.pro.video.histogram.stats.enabled,
+    PRO_VIDEO_LOG_ENABLED=xiaomi.pro.video.log.enabled, CINEMATIC_VIDEO_ENABLED=xiaomi.pro.video.movie.enabled.
+  [PUBLIC] equivalent : CONTROL_MODE=AUTO (ou OFF), SENSOR_SENSITIVITY (ISO),
+    SENSOR_EXPOSURE_TIME (ns), LENS_FOCUS_DISTANCE (dioptries), CONTROL_AWB_MODE OFF +
+    COLOR_CORRECTION_GAINS (ou COLOR_CORRECTION_MODE), CONTROL_AE_COMPENSATION,
+    CONTROL_AF_REGIONS / AE_REGIONS / AWB_REGIONS, CONTROL_AE_ANTIBANDING_MODE.
+    Ces reglages sont 100 % standards -> implementer le pro mode directement avec eux.
+  [PRIV] : ajouter les tags QTI (sharpness/contrast/saturation/ISO priority) pour un rendu
+    identique a MiuiCamera ; histogramme via HISTOGRAM_STATS (resultat).
+
+4.14 AI SCENE / DETECTION DE SCENE [PRIV ; PUBLIC = rien ou ML maison]
+  Capacite/tags : AI_SCENE_AVAILABLE_MODES=com.xiaomi.ai.asd.availableSceneMode,
+    MI_ALGO_ASD_VERSION=xiaomi.ai.misd.MiAlgoAsdVersion,
+    AI_SCENE=xiaomi.ai.asd.enabled, AI_SCENE_APPLY=xiaomi.ai.asd.sceneApplied,
+    AI_SCENE_PERIOD=xiaomi.ai.asd.period, AI_SCENE_ENABLED...,
+    AI_MOON_EFFECT_ENABLED=xiaomi.ai.asd.AiMoonEffectEnabled,
+    AI_SCENE_DETECTED=xiaomi.ai.asd.sceneDetected, AI_SCENE_DETECTED_EXT=xiaomi.ai.asd.sceneDetectedExt,
+    DXO_ASD_SCENE / _AF / _AE, SCENE_DETECTION_RESULT=xiaomi.scene.result,
+    SEMANTIC_SCENE=xiaomi.ai.misd.SemanticScene, NON_SEMANTIC_SCENE, STATE_SCENE,
+    AI_MOON... , AI_AIIE_PREVIEWENABLED=xiaomi.ai.asd.previewenabled,
+    AI_SCENE... (res), LENS_DIRTY_DETECT=xiaomi.ai.add.enabled / LENS_DIRTY_DETECTED.
+  HAL : mi.node.aiasd, qti stats.asd, xiaomi misegment/mifragment, sceneDetection.xml,
+    libcamera_scene ; models dans /vendor.
+  Repli PUBLIC : pas de scene detection HAL ; utiliser ML Kit (non embarque si app simple)
+    ou ne pas afficher d'ai scene.
+
+4.15 WATERMARK (horodatage / texte / cadre) [PUBLIC pour l'overlay ; PRIV pour le watermark HAL]
+  Vendor tags request : WATERMARK_AVAILABLETYPE=xiaomi.watermark.availableType (char),
+    WATERMARK_APPLIEDTYPE=xiaomi.watermark.typeApplied,
+    WATERMARK_TIME=xiaomi.watermark.time, WATERMARK_FACE=xiaomi.watermark.face,
+    CUSTOM_WATERMARK_TEXT=xiaomi.watermark.custom.int/string,
+    DEBUG_INFO_AS_WATERMARK=xiaomi.watermark.debug.
+  Modes session : MIUI_BACK/VIDEO (watermark est applique par la HAL ou par l'app selon
+    la version) ; HAL : com.qti.node.watermark (11 Mo) + polices
+    MIUI_Time.ttf / Miui-Light.ttf / watermark_font_2300_3199.dat.
+  Cote app : libCameraEffectJNI (genWaterMarkRange, getWaterMarkRange, mergeWaterMarkRange,
+    getJpegPicture...) + assets watermarks (11 fichiers) ; le watermark final est
+    generalement composé cote app apres capture (ou par la HAL si watermark tag).
+  Repli PUBLIC : dessiner sur un Bitmap/Canvas par-dessus le JPEG (date, modèle, cadre)
+    puis recompresser ; ecrire les memes infos en EXIF/XMP (voir 4.20).
+  Etapes : si [PRIV] et tag dispo : WATERMARK_APPLIEDTYPE=type choisi + WATERMARK_TIME=true ;
+    sinon overlay app.
+
+4.16 FRONT / MIROIR / ECRAN DE LUMIERE [PUBLIC ; PRIV = light hardware]
+  Tags : FRONT_MIRROR=xiaomi.flip.enabled (miroir de l'image front),
+    SCREEN_LIGHT_HINT=xiaomi.snapshot.front.ScreenLighting.enabled,
+    SCREEN_LIGHT_BRIGHTNESS=com.xiaomi.flash.screenLight.brightness,
+    SNAP_SHOT_TORCH=xiaomi.snapshotTorch.enabled, BACK_SOFT_LIGHT=xiaomi.softlightMode.enabled,
+    FLASH_MODE=xiaomi.flash.mode, FLASH_CURRENT=xiaomi.softlightMode.current.
+  Repli PUBLIC : miroir -> flip horizontal du Bitmap en post ; ecran de lumiere -> ecran
+    blanc a luminosite max (WindowManager) pendant le compte a rebours ; flash -> avec
+    le flash normal (FLASH_MODE SINGLE/ TORCH).
+  Logique : bouton miroir (pref) applique un flip au moment de la sauvegarde (pas au
+    preview, sauf si l'utilisateur veut un apercu miroir).
+
+4.17 VIDEO (tous modes) [PUBLIC pour le socle ; PRIV/HAL pour EIS avance, HDR10, beauté video...]
+  Modes session : VIDEO=32772, VIDEO_SUPER_EIS?=32781 (VIDEO_SUPEREIS), VIDEO_SUPEREISPRO=32783,
+    VIDEO_BEAUTY=32777, VIDEO_BEAUTY_WITH_PREVIEW_EIS=32793, VIDEO_EIS_8K=32797,
+    HDR10=32804, AI_VIDEO_ENHANCED=32809, MCTF=32816, VIDEO_SUPER_NIGHT=32817,
+    HSR_60=32828, HFR_120=32888, AUTO_ZOOM=33012, CLONE_MODE=33016,
+    VIDEO_HDR=61442, FOVC=61456, VIDEO_SUPER... ; ULTRA_PIXEL... etc.
+  Tags video (request) : VIDEO_RECORD_CONTROL=xiaomi.video.recordControl,
+    VIDEO_FPS_RANGE (standard CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES),
+    VIDEO_BOKEH_LEVELS (4.6), VIDEO_FILTER_ID (4.12), VIDEO_HDR/HDR10_VIDEO (4.8),
+    EIS via VIDHANCE AUTOZOOM_* (voir plus bas), HFR_DEFLICKER_ENABLED=com...,
+    IS_HFR_PREVIEW=xiaomi.hfrPreview.isHFRPreview,
+    HFPSVR_MODE / SMVR_MODE (MTK, non utilises ici),
+    RECORDING_END_STREAM=org.quic.camera.recording.endOfStream,
+    DYNAMIC_FPS_CONFIG=org.codeaurora.qcamera3.sessionParameters.dynamicFPSConfig,
+    VIDEO_BEAUTY screeshot, THERMAL_LEVEL=xiaomi.thermal.thermalLevel,
+    PRO_VIDEO_LOG_ENABLED, CINEMATIC_VIDEO_ENABLED, HISTOGRAM_STATS_ENABLED.
+  Resultats : VIDEO_RECORD_STATE=xiaomi.video.recordState, AUTOZOOM_STATUS/BOUNDS/OBJECTS,
+    RECORDING... etc.
+  EIS : capacites EIS_PREVIEW_SUPPORTED=com.xiaomi.capabilities.videoStabilization.previewSupported,
+    EIS_4K_60FPS_SUPPORTED=xiaomi.capabilities.videoStabilization.60fpsSupported,
+    EIS_QUALITY_SUPPORTED=com.xiaomi.capabilities.videoStabilization.quality,
+    DYNAMIC_60FPS/30FPS_SUPPORTED, END_OF_STREAM_TYPE, ANCHOR_FRAME_MASK, SUPPORT_ANCHOR_FRAME.
+    Modes session 32781/32783/arrêt etc. ; HAL : Vedhance node.eis (libs Vidhance) +
+    eisoverridesettings.txt (EISWidthMargin=0.25, EISHeightMargin=0.666,
+    SUPEREISWidthMargin=1.07, SUPEREISHeightMargin=0.55, EISLDCGridEnabled=1, EISv2/v3=0),
+    vidhance_calibration.
+  Vidhance AutoZoom (auto-framing) [PRIV] : tags request AUTOZOOM_MODE=com.vidhance.autozoom.mode,
+    AUTOZOOM_APPLY_IN_PREVIEW, AUTOZOOM_MINIMUM_SCALING, AUTOZOOM_STOP,
+    AUTOZOOM_START=com.vidhance.autozoom.start_region, AUTOZOOM_SELECT/UNSELECT,
+    AUTOZOOM_FORCE_LOCK, AUTOZOOM_CENTER_OFFSET, AUTOZOOM_SCALE_OFFSET ;
+    resultats AUTOZOOM_BOUNDS/TARGET_BOUNDS_STABILIZED/ZOOMED/STATUS/ACTIVE_OBJECTS...
+  Repli PUBLIC : MediaRecorder + (option) CONTROL_VIDEO_STABILIZATION_MODE ON ;
+    ralenti : createConstrainedHighSpeedCaptureSession avec les tailles HFR exposees ;
+    HDR video : non (pas de tag public) ; auto-framing : zoom numerique programme
+    (detection de visage ML) ou rien.
+
+4.18 ULTRAPIXEL SELFIE (FRONT 32 MP) [PRIV]
+  Mode session : ULTRA_PIXEL_SELF=36873 ; indice ULTRA_PIXEL_FRONT_32M_INDEX=0 ;
+  pref value "FRONT_0x1" ; max theorique 6528x4896 (camera-feature.xml).
+  Logique : comme 4.2 mais sur device 1 (front) ; verifier IS_QCFA_SENSOR sur le front
+    (probablement absent sur S5KGD1 ? UNVERIFIED) ; sinon rester en 3280x2464 (8 MP).
+  Repli PUBLIC : 3280x2464 max.
+
+4.19 MIMOJI / AVATARS [PRIV app + assets]
+  Modes session : MIMOJI=32779 ; libs app : libmimoji_jni.so, libmimoji_avatarengine.so,
+    libmimoji_video2gif.so (JNI_OnLoad) ; classes : features/mimojis/mimojifu/faceunity/fupta
+    (BaseFuController, PTA, RenderMode...) + authpack/authpack.bin (FaceUnity probable,
+    UNVERIFIED) + modeles SNPE xseg (assets 1.44.3/1.45_7350/1.45_8350/default ~4,9 Mo)
+    + CDN mimoji3.0 (cdn.cnbj1.fds.api.mi-img.com/cloud/mimoji3.0/).
+  Repli PUBLIC : aucun (projet a part ; rendre un avatar 3D necessite un moteur + modeles).
+  Logique [PRIV] : ouvrir le mode Mimoji (session 32779), debug/apercu via FaceUnity SDK
+    (classes obfusquees) — hors perimetre d'une app rivale simple.
+
+4.20 VLOG / EDITION VIDEO INCEPTION [PRIV app + assets]
+  Libs app : libinception_video.so (169 Java_*, JNI_OnLoad), librecord_video.so (158,
+  JNI_OnLoad), libvideo_extra_interpolator.so / _color_converter (presentes en
+  /system/system/lib64), libmp3lame ; assets vlog2.zip 28,3 Mo ; classes Vlog/VESDK
+  (com.ss.android.vesdk) ; module Qigsaw (com.iqiyi) pour les modules dynamiques.
+  Repli PUBLIC : editeur simple MediaCodec/MediaMuxer (coupe, musique, transitions basiques).
+  Logique [PRIV] : le mode Vlog est un pipeline MIUI (Inception) ; ne pas tenter de
+    reutiliser les .so app (ils dependent de l'ecosysteme MiuiCamera).
+
+4.21 PHOTO INTELLIGENTE : CLONE / TIMESTOP / PARALLELDREAM / FREEZE [PRIV app + HAL]
+  Modes session : CLONE_MODE=33016 (et modes freeze/time_freeze dans camera-feature.xml) ;
+  libs app : libfenshen_snpe.so (50 Java_*) + modeles SNPE xseg (segmentation) +
+  videos d'aide clone_*_samples.mp4 / *_use_guide.mp4 (~20 Mo) ;
+  classes : imageprocess/fenshen, etc.
+  Repli PUBLIC : aucun (segmentation + fusion multi-images a coder : ML Kit Selfie
+  Segmentation + alignement/blend).
+  Note : libfenshen_snpe presente dans l'APK (donc chargeable) mais depend de libSNPE
+  (presente en public.libraries) ; faisable en theorie, complexe.
+
+4.22 DOLLY ZOOM [PRIV app]
+  Mode session : DOLLY_ZOOM=32782 ; libDollyZoom.so (17 Java_*, JNI_OnLoad) ;
+  assets dollyzoom (5 fichiers 15,1 Mo) ; classes com.xiaomi.dollyzoomprocess.MediaEffectCamera.
+  Repli PUBLIC : simuler (crop d'images/video a focales croissantes + stabilisation).
+  Logique : prendre N images a des zooms differents, definir un plan de zoom, rendre en
+  video (la lib app fait le rendu natif).
+
+4.23 DOCUMENT / OCR [PRIV app]
+  Lib app : libDocumentProcess_qcom.so (17 Java_*, com.xiaomi.ocr.sdk.imgprocess.DocumentProcessJNI.*) ;
+  mode "DOCUMENT"/action EDIT_DOCUMENT_PHOTO (.com.miui.extraphoto.action.EDIT_DOCUMENT_PHOTO) ;
+  HAL : altek depurple/disto, etc.
+  Repli PUBLIC : ML Kit Document Scanner / ML Kit Text Recognition (non embarque par defaut)
+    ou photo simple + filtre contraste/blanc.
+
+4.24 AMBILIGHT (ecran) [PRIV app]
+  Mode session : AMBILIGHT=37632 ; libs app : libcamera_mialgo_ambilight_qcom.so (14 Java_*),
+  libcamera_ambilight_ambt_qcom.so ; assets ambilight/{ambilight_parameter, apollo, gauguin,
+  surya}.xml ; tags AMBILIGHT_MODE=xiaomi.super.night.mode,
+  AMBILIGHT_AE_TARGET=xiaomi.super.night.target ; resultat AMBILIGHT_AE_EXPOSURE=xiaomi.super.night.exposure.
+  Repli PUBLIC : afficher une couleur/usage de l'ecran comme lumiere d'appoint (approche
+    minimaliste) ou ignorer.
+
+4.25 ASR / SOUS-TITRES [PRIV + reseau]
+  Reseau : xiaomi-ist-api.xfyun.cn/v2/ist -> com.android.camera.fragment.subtitle.recog.VoiceOnlineRecog
+  (iFlytek) ; lib app libmulti-wakeup-engine.so (7 Java_*, com.xiaomi.asr.engine.jni.MultiWakeupEngineInterface,
+  wakeup "Xiao Ai"?) ; mode sous-titres (subtitle).
+  Repli PUBLIC : SpeechRecognizer Android (reseau Google) ou Whisper local (hors scope).
+
+4.26 MODE LUNE (MOON) [PRIV + HAL]
+  Constantes : FLOAT_MOON_MODE_ZOOM_MAX=20 ; mode lune a 20x+ (configs
+  almalence_sr_params_tele4x_moon/zoom20x/30x/40x) ; CamX Moon : enableMoonOffset=1,
+  cubicParamMoonOffset=-0.003, quadraticParamMoonOffset=0.1801, linerParamMoonOffset=1.3999,
+  constantParamMoonOffset=-135.14 ; tags AI_MOON_EFFECT_ENABLED=xiaomi.ai.asd.AiMoonEffectEnabled,
+  SUPPORT_MOON_AUTO_FOCUS=xiaomi.ai.supportedMoonAutoFocus, TELE_OIS_SUPPORTED (OIS) ;
+  HAL : almalence node.sr (moon), camx parsing.
+  Repli PUBLIC : zoom sur le tele 5x (max 10x) + traitement contraste/sharpening maison,
+    pas de vrai mode lune.
+
+4.27 PANORAMA [PRIV app ; PUBLIC possible a coder]
+  Mode session : PANORMA=32776 ; tag MI_PANORAMA_P2S_ENABLED=xiaomi.panorama.p2s.enabled ;
+  lib systeme : libmorpho_panorama_gp3.so (presente /system/system/lib64) ;
+  lib app morpho_panorama? (dans les .so app).
+  Repli PUBLIC : balayage camera + stitching (OpenCV impossible sans dep ; algorithmes
+    maison possibles) ou panorama par photos successives.
+
+4.28 HORS MODES : AUTRES CAPACITES UTILES
+  - FOVC (field-of-view correction ?) : FOVC_SUPPORTED=com.xiaomi.camera.supportedfeatures.fovcEnable,
+    mode 61456, fovcEnable=1 (CamX).
+  - Depth : role 25 non expose ici -> pas de depth map.
+  - Slow shutter / long exposure : assets time_freeze/longexposuredelay/slowshutter ;
+    en PUBLIC : SENSOR_EXPOSURE_TIME (pro) jusqu'a la limite du capteur.
+  - LiveShot / top shot : ComponentLiveShot (pref) — logique non extraite (UNVERIFIED).
+  - Quick shot : seuils DEF_QUICK_SHOT_THRESHOLD_* dans MiCamera2 ; PUBLIC : capture
+    immediate sans attendre AF sur une rafale.
+
+================================================================================================
+5. TABLE DES MODES DE SESSION (sessionType, CameraCapabilities SESSION_OPERATION_MODE_*)
+================================================================================================
+0      SESSION_OPERATION_MODE_NORMAL
+32769  MIUI_BACK                    (photo principale, backend MIUI)
+32770  PORTRAIT
+32771  MANUAL
+32772  VIDEO
+32773  MIUI_FRONT
+32775  QCFA                         (remosaic 108MP)
+32776  PANORMA
+32777  VIDEO_BEAUTY
+32778  SUPER_NIGHT
+32779  MIMOJI
+32780  MI_LIVE (VV)
+32781  VIDEO_SUPEREIS
+32782  DOLLY_ZOOM
+32783  VIDEO_SUPEREISPRO
+32793  VIDEO_BEAUTY_WITH_PREVIEW_EIS
+32797  VIDEO_EIS_8K
+32804  HDR10
+32809  AI_VIDEO_ENHANCED
+32816  MCTF
+32817  VIDEO_SUPER_NIGHT
+32828  HSR_60
+32888  HFR_120
+33011  NORMAL_ULTRA_PIXEL_PHOTOGRAPHY
+33012  AUTO_ZOOM
+33013  PROFESSIONAL_ULTRA_PIXEL_PHOTOGRAPHY
+33016  CLONE_MODE
+36864  ALGO_UP_DUAL_BOKEH
+36865  ALGO_UP_QCFA
+36866  ALGO_UP_SAT
+36867  ALGO_UP_SINGLE_BOKEH
+36868  ALGO_UP_HD
+36869  ALGO_UP_NORMAL
+36870  ALGO_UP_MANUAL_G7
+36871  ALGO_UP_MANUAL_ULTRA_PIXEL
+36872  ALGO_UP_MANUAL
+36873  ULTRA_PIXEL_SELF
+37632  AMBILIGHT
+61442  VIDEO_HDR
+61456  FOVC
+Passage dans le code : SessionConfiguration(sessionType, outputs, executor, callback)
+(voir 3.3). L'app MiuiCamera passe par V28Utils.createCaptureSessionWithSessionConfiguration
+-> CompatibilityUtils -> CameraDevice.createCaptureSession(SessionConfiguration).
+Note : l'API publique SessionConfiguration ne documente que 0..2 ; le comportement de la
+ROM/du HAL pour les valeurs 32769+ hors app whitelistee n'est pas teste -> verifier avant
+de batir une fonctionnalite dessus (UNVERIFIED).
+
+================================================================================================
+6. PREREQUIS PRIVILEGIES : INSTALLATION SUR CE TUCANA (ROM ROOTEE, MAGISK)
+================================================================================================
+6.1 Arborescence d'un module Magisk (exemple)
+  /data/adb/modules/rivalcam/
+    module.prop
+    system/priv-app/RivalCam/RivalCam.apk
+    system/etc/permissions/privapp-permissions-rivalcam.xml
+    system/etc/sysconfig/rivalcam-hiddenapi.xml
+  module.prop :
+    id=rivalcam
+    name=RivalCam
+    version=1.0
+    versionCode=1
+    author=…
+    description=App camera rivale (priv-app + hiddenapi)
+  Puis reboot. Magisk applique l'overlay sur /system/system (verifier apres boot :
+  ls /system/priv-app/RivalCam ; dumpsys package <pkg> | grep grantedPermissions).
+
+6.2 privapp-permissions-rivalcam.xml (copier les 18 perms de miuicamera)
+  <?xml version="1.0" encoding="utf-8"?>
+  <permissions>
+    <privapp-permissions package="com.example.rivalcam">
+      <permission name="android.permission.ACCESS_NETWORK_STATE"/>
+      <permission name="android.permission.CHANGE_NETWORK_STATE"/>
+      <permission name="android.permission.CHANGE_WIFI_STATE"/>
+      <permission name="android.permission.CONTROL_DISPLAY_BRIGHTNESS"/>
+      <permission name="android.permission.DEVICE_POWER"/>
+      <permission name="android.permission.FOREGROUND_SERVICE"/>
+      <permission name="android.permission.INJECT_EVENTS"/>
+      <permission name="android.permission.INTERACT_ACROSS_USERS"/>
+      <permission name="android.permission.INTERACT_ACROSS_USERS_FULL"/>
+      <permission name="android.permission.LOG_COMPAT_CHANGE"/>
+      <permission name="android.permission.MODIFY_AUDIO_SETTINGS"/>
+      <permission name="android.permission.PACKAGE_USAGE_STATS"/>
+      <permission name="android.permission.READ_COMPAT_CHANGE_CONFIG"/>
+      <permission name="android.permission.START_ACTIVITIES_FROM_BACKGROUND"/>
+      <permission name="android.permission.SYSTEM_CAMERA"/>
+      <permission name="android.permission.WRITE_MEDIA_STORAGE"/>
+      <permission name="android.permission.WRITE_SECURE_SETTINGS"/>
+      <permission name="android.permission.WRITE_SETTINGS"/>
+    </privapp-permissions>
+  </permissions>
+  (les permissions dangereuses CAMERA, RECORD_AUDIO, ACCESS_FINE_LOCATION, etc. restent des
+  permissions runtime normales a demander dans le manifeste + au runtime.)
+
+6.3 rivalcam-hiddenapi.xml
+  <?xml version="1.0" encoding="utf-8"?>
+  <config>
+    <hidden-api-whitelisted-app package="com.example.rivalcam"/>
+  </config>
+
+6.4 Ce que ca debloque
+  - Reflexion Key(String,Class) pour les vendor tags (section 2.3 et 10).
+  - sessionType MIUI_* (section 5) — sous reserve que le framework/la HAL l'accepte.
+  - Permissions privilégiées listees ci-dessus (sinon SecurityException).
+  - Acces aux cles / services systeme normalement reserves (IWindowManager, SystemProperties
+    via reflexion — ces classes cachees sont dans la whitelist hiddenapi).
+
+6.5 Ce que ca NE debloque PAS
+  - Les algorithmes du HAL (SAT, QCFA, nuit, bokeh, super-res...) : ils restent executes par
+    le HAL sur demande (sessionType + tags) ; aucune garantie que le HAL les fasse pour une
+    app tierce (filtrage possible cote HAL/ provider).
+  - Les libs systeme absentes (beauty_jni, fuai, etc.) ne reapparaissent pas.
+  - Les services MIUI (gallery, mi_connect, cloud, powerkeeper, scanner, securitycenter)
+    ne sont accordes que par leurs permissions custom (absentes du manifeste rival).
+
+================================================================================================
+7. MATRICE RECAPITULATIVE (ce qui est faisable ou non)
+================================================================================================
+Fonction / mode                     | Niveau      | Comment
+------------------------------------|-------------|--------------------------------------------
+Inventaire 15 devices + 6 lentilles | PUBLIC      | section 2.1/2.4
+Preview, photo JPEG 27 MP           | PUBLIC      | 4.1 / 3.5
+Video 4K/1080, HFR                  | PUBLIC      | 4.17 / 3.6
+Pro mode (ISO/expo/focus/WB/EV)     | PUBLIC      | 4.13 (cles standard)
+RAW/DNG                             | PUBLIC      | si capability RAW (3.2)
+Zoom multi-lentilles                | PUBLIC      | 4.4 (bascule par seuils)
+Macro (device 4)                    | PUBLIC      | 4.5
+HDR bracketing + fusion maison      | PUBLIC      | 4.8 repli
+Bokeh / portrait logiciel           | PUBLIC      | 4.6 repli (segmentation maison)
+Nettoyage/denoise maison            | PUBLIC      | 4.9 repli
+Watermark overlay + XMP             | PUBLIC      | 4.15 repli
+Miroir front / ecran lumiere        | PUBLIC      | 4.16 repli
+Panorama maison                     | PUBLIC      | 4.27 repli
+Vendor tags role/logicalType        | PRIV        | 6.4 + 2.3
+QCFA 108 MP                         | PRIV + HAL  | 4.2
+SAT photo/video, TRIPLE             | PRIV + HAL  | 4.3
+Modes session MIUI (32769..61456)   | PRIV + HAL  | section 5 + 3.3
+HDR HAL, HDR10, VIDEO_HDR           | PRIV + HAL  | 4.8
+SuperNight / ClearShot / MFNR / HHT | PRIV + HAL  | 4.9 / 4.10
+Beaute / body slim (tags)           | PRIV + HAL  | 4.11 (libs JNI absentes)
+Filtres video HAL                   | PRIV + HAL  | 4.12
+Mode lune                           | PRIV + HAL  | 4.26
+AutoZoom Vidhance                   | PRIV + HAL  | 4.17
+LDC correction                      | PRIV + HAL  | 4.7
+AI scene detection                  | PRIV + HAL  | 4.14
+Mimoji / Vlog / Clone / DollyZoom   | PRIV app    | 4.19..4.22 (pipeline MIUI)
+ASR sous-titres                     | PRIV + net  | 4.25 (endpoint xfyun)
+Services MIUI (gallery, cloud…)     | optionnel   | intents + permissions custom
+
+================================================================================================
+8. PIEGES A NE PAS OUBLIER
+================================================================================================
+1) getCameraIdList() = 15 (0..14), pas 6 : ne presenter que les 6 standalone (lt==0) comme
+   lentilles ; les 9 logiques sont des modes/roles.
+2) Pas de LOGICAL_MULTI_CAMERA, pas de physicalIds, getPhysicalCameraIds() inutilisable :
+   classification par caracteristiques (section 2.4) et vendor tag role (2.3).
+3) vendor.camera.remapid n'ajoute rien (role ids ignores) ; camera-feature.xml n'est lu par
+   aucun code de l'image (vestige).
+4) Les globals CamX (camxoverridesettings.txt) activent/desactivent les algos (QCFA, SAT,
+   MFNR bokeh, FOVC, moon, OIS...) : un mode peut echouer si le flag est FALSE cote HAL.
+5) Les JNI app absents (beauty_jni, camera_arcsoft_beautyshot, supernight ArcSoft, fuai,
+   st_mobile, mace/QNN...) ne sont pas dans l'image -> ne pas les chercher dans votre app.
+6) sessionType MIUI hors [0..2] : a tester ; si IllegalArgumentException/refus HAL, priver
+   l'app ne suffit pas (peut exiger un patch framework/HAL).
+7) Permissions custom MIUI (KILL_CAMERA, CLOUD_MANAGER, PERM_USE_INFO, BIND_SERVICE gallery,
+   RECEIVER scanner, TIGGER_TOGGLE SystemUI, RECEIVE_ENDPOINT mi_connect, ACCESS_FINGERPRINT_MANAGER,
+   CLOUD_SETTINGS_PROVIDER) : absentes hors ROM MIUI -> toujours un fallback.
+8) Services en process :remote (RemoteControlService) + VideoCast (TileService) : ne pas
+   les copier sans le service MIUI correspondant.
+9) Le manifeste MiuiCamera est reste a SDK 29 (targetSdk 29) : votre app ciblee >= 34 doit
+   utiliser les permissions modernes (READ_MEDIA_IMAGES/VIDEO, POST_NOTIFICATIONS,
+   foregroundServiceType camera, etc.).
+10) Qigsaw (split install), miuicamera-res.apk (stub cloud-common.jar) et miui.apk
+    (com.miui.core) : ne pas en dependre ; si vous voulez le backup cloud, fournissez votre
+    propre implementation des 8 classes miui.cloud.backup.*.
+11) Unused "uses-library zxing.jar" est un vestige : zxing est embarque dans l'APK.
+12) Les endpoints Xiaomi/ByteDance/TingMall/iFlytek sont des services partenaires (cles,
+    comptes) : ne pas les appeler pour une app perso hors scope.
+
+================================================================================================
+9. CHECKLIST DE VALIDATION (a derouler sur le tucana)
+================================================================================================
+[ ] getCameraIdList() retourne 15 ids ; inventaire classe les 6 lentilles (0 main, 1 front,
+    2 tele2x, 3 UW, 4 macro, 5 tele5x) et reconnait 6/7/8/9/10/11/12/13/14 comme logiques.
+[ ] Preview + photo JPEG sur chaque lentille ; tailles attendues respectees (27 MP main,
+    12 MP tele2x, 20 MP UW, 2 MP macro, 8 MP tele5x, 8 MP front).
+[ ] Bascule zoom : UW<=6x ? main 1x, tele2x des 2x, tele5x des ~3.7x ; pas de crash.
+[ ] Mode pro public : ISO/expo/focus/WB modifies -> image change ; pas de crash RAW.
+[ ] Video 1080p/4K ; EIS standard si expose ; HFR si expose.
+[ ] Watermark overlay + EXIF/XMP corrects.
+[ ] [PRIV] tags role/l logicalType lus ; sessionType 32769 cree sans exception ;
+    si OK : tester 32775 (QCFA), 32778 (SUPER_NIGHT), 36866 (ALGO_UP_SAT), 32776 (PANORAMA),
+    32781/32783 (EIS), 61442 (VIDEO_HDR), 37632 (AMBILIGHT), 33012 (AUTO_ZOOM).
+[ ] [PRIV] verifier resultats : REMOSAIC_DETECTED, SAT_FUSION_SHOT_PIPELINE_READY,
+    SUPER_NIGHT_CHECKER_EV, IS_HDR_ENABLE, MFNR_ENABLED, AUTOZOOM_STATUS.
+[ ] Logcat : aucune SecurityException/NoSuchMethodException cachee ; pas de fuite de
+    ImageReader ; fermeture propre des devices a onPause.
+[ ] Memoire : photo 27 MP + RAW -> verifier l'OOM ; burst limite.
+
+================================================================================================
+10. ANNEXE A — TABLE COMPLETE DES 391 VENDOR TAGS (ETAPE2_annexe_vendor_tags.txt)
+================================================================================================
+(Voir les lignes qui suivent : 97 CameraCharacteristics + 181 CaptureRequest + 113 CaptureResult.
+ Chaque ligne : NOM_DU_CHAMP <TAB> cle vendor Android. Les noms de champs sont ceux des
+ classes com.android.camera2.vendortag de MiuiCamera.)
+
+===== CameraCharacteristicsVendorTags (97 champs) =====
+AI_SCENE_AVAILABLE_MODES	com.xiaomi.ai.asd.availableSceneMode
+IS_QCFA_SENSOR	com.xiaomi.qcfa.supported
+VIDEO_FILTER	com.xiaomi.camera.supportedfeatures.videofilter
+VIDEO_MASTER_FILTER	com.xiaomi.camera.supportedfeatures.superVideoFilterVersion
+VIDEO_BOKEH_ADJUEST	com.xiaomi.camera.supportedfeatures.videoBokeh
+VIDEO_BOKEH_FRONT_ADJUEST	com.xiaomi.camera.supportedfeatures.videoBokehFront
+VIDEO_COLOR_RENTENTION_FRONT	com.xiaomi.camera.supportedfeatures.videoColorRetentionFront
+VIDEO_COLOR_RENTENTION_BACK	com.xiaomi.camera.supportedfeatures.videoColorRetentionBack
+VIDEO_COLOR_BOKEH_VERSION	com.xiaomi.camera.supportedfeatures.colorBokehVersion
+VIDEO_BEAUTY	com.xiaomi.camera.supportedfeatures.videoBeauty
+BEAUTY_MAKEUP	com.xiaomi.camera.supportedfeatures.beautyMakeup
+EXTRA_HIGH_SPEED_VIDEO_CONFIGURATIONS	org.codeaurora.qcamera3.additional_hfr_video_sizes.hfr_video_size
+CUSTOM_HFR_FPS_TABLE	com.mediatek.streamingfeature.availableHfpsMaxResolutions
+SCALER_AVAILABLE_STREAM_CONFIGURATIONS	com.xiaomi.scaler.availableStreamConfigurations
+SCALER_AVAILABLE_MIN_DIGITAL_ZOOM	com.xiaomi.scaler.availableMinDigitalZoom
+SCALER_AVAILABLE_LIMIT_STREAM_CONFIGURATIONS	com.xiaomi.scaler.availableLimitStreamConfigurations
+QCFA_ACTIVE_ARRAY_SIZE	org.codeaurora.qcamera3.quadra_cfa.activeArraySize
+QCFA_STREAM_CONFIGURATIONS	org.codeaurora.qcamera3.quadra_cfa.availableStreamConfigurations
+SCALER_AVAILABLE_SR_STREAM_CONFIGURATIONS	com.xiaomi.scaler.availableSuperResolutionStreamConfigurations
+CAM_CALIBRATION_DATA	com.xiaomi.camera.algoup.dualCalibrationData
+EIS_PREVIEW_SUPPORTED	com.xiaomi.capabilities.videoStabilization.previewSupported
+SCREEN_LIGHT_BRIGHTNESS	com.xiaomi.flash.screenLight.brightness
+MFNR_BOKEH_SUPPORTED	com.xiaomi.capabilities.mfnr_bokeh_supported
+MACRO_ZOOM_FEATURE	xiaomi.capabilities.macro_zoom_feature
+FOVC_SUPPORTED	com.xiaomi.camera.supportedfeatures.fovcEnable
+BEAUTY_VERSION	com.xiaomi.camera.supportedfeatures.beautyVersion
+ADAPTIVE_SNAPSHOT_SIZE_IN_SAT_MODE_SUPPORTED	com.xiaomi.capabilities.satAdaptiveSnapshotSizeSupported
+EXTRA_HIGH_SPEED_VIDEO_NUMBER	org.codeaurora.qcamera3.additional_hfr_video_sizes.valid_number
+EIS_4K_60FPS_SUPPORTED	xiaomi.capabilities.videoStabilization.60fpsSupported
+EIS_QUALITY_SUPPORTED	com.xiaomi.capabilities.videoStabilization.quality
+ENABLE_ZERO_DEGREE_ORIENTATION_IMAGE	com.xiaomi.gpu.enableGPURotation
+DYNAMIC_60FPS_SUPPORTED	xiaomi.capabilities.videoStabilization.60fpsDynamicSupported
+DYNAMIC_30FPS_SUPPORTED	xiaomi.capabilities.videoStabilization.30fpsDynamicSupported
+SLOW_MOTION_VIDEO_CONFIGURATIONS	com.mediatek.smvrfeature.availableSmvrModes
+CONTROL_CAPTURE_ISP_TUNING_DATA_SIZE_FOR_YUV	com.mediatek.control.capture.ispMetaSizeForYuv
+XIAOMI_BOKEH_DEPTH_BUFFER_Size	com.xiaomi.camera.supportedfeatures.bokehDepthBufferSize
+HDR_KEY_AVAILABLE_HDR_MODES_VIDEO	com.mediatek.hdrfeature.availableHdrModesVideo
+XIAOMI_AISHUTTER_SUPPORTED	com.xiaomi.aishutter.supported
+XIAOMI_PRECAPTUREAF_SUPPORTED	com.xiaomi.precaptureaf.supported
+HIGHQUALITY_PREFERRED_SUPPORTED	xiaomi.imageQuality.available
+P2_KEY_SUPPORT_MODES	com.mediatek.control.capture.early.notification.support
+CONTROL_CAPTURE_ISP_TUNING_DATA_SIZE_FOR_RAW	com.mediatek.control.capture.ispMetaSizeForRaw
+MI_ALGO_ASD_VERSION	xiaomi.ai.misd.MiAlgoAsdVersion
+SENSOR_DEPURPLE_DISABLE	xiaomi.sensorDepurple.disable
+TELE_OIS_SUPPORTED	com.xiaomi.camera.supportedfeatures.TeleOisSupported
+CAMERA_ROLE_ID	com.xiaomi.cameraid.role.cameraId
+CAMERA_ROLE_IDS	com.xiaomi.cameraid.role.cameraIds
+SUPER_PORTRAIT_SUPPORTED	com.xiaomi.camera.supportedfeatures.superportraitSupported
+VIDEO_MIMOVIE	com.xiaomi.camera.supportedfeatures.videomimovie
+LOG_FORMAT	com.xiaomi.camera.supportedfeatures.videologformat
+TRIPARTITE_LIGHT	com.xiaomi.camera.supportedfeatures.3rdLightWeightSupported
+MACRO_HDR_MUTEX	com.xiaomi.camera.supportedfeatures.isMacroMutexWithHdr
+XIAOMI_SCALER_HEIC_STREAM_CONFIGURATIONS	xiaomi.scaler.availableHeicStreamConfigurations
+XIAOMI_YUV_FORMAT	xiaomi.yuv.format
+XIAOMI_AI_COLOR_CORRECTION_VERSION	com.xiaomi.camera.supportedfeatures.AIEnhancementVersion
+XIAOMI_SENSOR_INFO_SENSITIVITY_RANGE	xiaomi.sensor.info.sensitivityRange
+COLOR_ENHANCE	com.xiaomi.camera.supportedfeatures.colorenhancement
+PARALLEL_CAMERA_DEVICE	com.xiaomi.camera.supportedfeatures.parallelCameraDevice
+SUPPORT_MOON_AUTO_FOCUS	xiaomi.ai.supportedMoonAutoFocus
+SPECSHOT_MODE	com.xiaomi.camera.supportedfeatures.specshot
+SUPPORT_FLASH_HDR	xiaomi.hdr.supportedFlashHdr
+MI_DUAL_BOKEH_VENDOR	com.xiaomi.camera.supportedfeatures.bokehVendorID
+SUPPORT_SAT_FUSION_SHOT	xiaomi.capturefusion.supportCPFusion
+SUPPORT_SAT_PIP	com.xiaomi.camera.supportedfeatures.satPip
+SAT_FUSION_SHOT_CALIBRATION_INFO	com.xiaomi.camera.dualcal.info.dataInfo
+FAKE_SAT_YUV_SIZE	com.xiaomi.fakesat.FakeSatYuvSize
+FAKE_SAT_JPEG_SIZE	com.xiaomi.fakesat.FakeSatJpegSize
+SPECIAL_VIDEOSIZE	xiaomi.videosize.CustomSizes
+PORTRAIT_LIGHTING_VERSION	com.xiaomi.camera.supportedfeatures.bokehRelightVerion
+SUPPORT_PORTRAIT_LIGHTING_ARRAY	com.xiaomi.camera.supportedfeatures.bokehRelightModes
+SUPPORT_NEAR_RANGE_MODE	xiaomi.smoothTransition.nearRangeMode
+SUPPORT_ANCHOR_FRAME	xiaomi.capabilities.quick_view_support
+VIDEO_BEAUTY_FORCE_EIS	com.xiaomi.camera.supportedfeatures.videobeautyeis
+ANDROID_JPEG_MAX_SIZE	android.jpeg.maxSize
+VIDEO_BEAUTY_SCREENSHOT_SUPPORTED	com.xiaomi.camera.supportedfeatures.videobeautyscreenshot
+SUPPORT_ZOOM_RATIO_TAG	xiaomi.capabilities.isZoomRatioSupported
+SUPPORT_PHYSIC_CAMERA_ID	xiaomi.capabilities.isPhyicalMultiCameraSupported
+VIDEO_EXPOSURE_DELAY_SUPPORTED	com.xiaomi.camera.supportedfeatures.exposuredelayfps
+PORTRAIT_MASTER_ID	xiaomi.camera.bokehinfo.masterCameraId
+PORTRAIT_SLAVE_ID	xiaomi.camera.bokehinfo.slaveCameraId
+PORTRAIT_OPTIMAL_MASTER_SIZE	xiaomi.camera.bokehinfo.masterOptimalSize
+PORTRAIT_OPTIMAL_SLAVE__SIZE	xiaomi.camera.bokehinfo.slaveOptimalSize
+PORTRAIT_OPTIMAL_PICTURE_SIZE	xiaomi.camera.bokehinfo.optimalPictureSize
+SUPPORTED_HDR_TYPE	com.xiaomi.camera.supportedfeatures.supportedAlgoEngineHdr
+XIAOMI_SENSOR_INFO_EXPOSURE_RANGE	xiaomi.sensor.info.exposureTimeRange
+SHARPNESS_RANGE	org.codeaurora.qcamera3.sharpness.range
+SUPPORT_AI_ENHANCED_VIDEO	com.xiaomi.camera.supportedfeatures.AIEnhancementVideoSupportVersion
+SUPPORTED_VIDEO_SAT_QUALITY_RANGE	com.xiaomi.videosat.supportedRange
+SUPER_NIGHT_LIMIT_STREAM	xiaomi.scaler.supernight.availableLimitStreamConfigurations
+MIVI_SUPER_NIGHT_SUPPORTED_MASK	xiaomi.capabilities.MIVISuperNightSupportMask
+END_OF_STREAM_TYPE	xiaomi.capabilities.videoStabilization.endOfStreamType
+ANCHOR_FRAME_MASK	xiaomi.capabilities.quick_view_mask
+EXTENDED_MAX_ZOOM_CAPS	org.codeaurora.qcamera3.platformCapabilities.ExtendedMaxZoom
+FAKE_SAT_STREAM_CONFIGURATION	com.xiaomi.fakesat.FakeSatYuvSizeV2
+SAT_ZOOM_SPLINE	com.xiaomi.camera.satZoomSpeed.satZoomSpeed
+SUPER_NIGHT_YUV_REPROCESS_SUPPORTED	xiaomi.capabilities.isNightYuvReprocSupported
+SUPPORT_AI_PORTRAIT_DEBLUR	com.xiaomi.camera.supportedfeatures.aiportraitdeblur
+
+===== CaptureRequestVendorTags (181 champs) =====
+AUTOZOOM_MODE	com.vidhance.autozoom.mode
+AUTOZOOM_APPLY_IN_PREVIEW	com.vidhance.autozoom.applyinpreview
+AUTOZOOM_MINIMUM_SCALING	com.vidhance.autozoom.minimumscaling
+AUTOZOOM_STOP	com.vidhance.autozoom.stop
+AUTOZOOM_START	com.vidhance.autozoom.start_region
+AUTOZOOM_SELECT	com.vidhance.autozoom.select
+AUTOZOOM_UNSELECT	com.vidhance.autozoom.unselect
+AUTOZOOM_FORCE_LOCK	com.vidhance.autozoom.force_lock
+AUTOZOOM_CENTER_OFFSET	com.vidhance.autozoom.center_offset
+AUTOZOOM_SCALE_OFFSET	com.vidhance.autozoom.scale_offset
+HIGHQUALITY_PREFERRED	xiaomi.imageQuality.isHighQualityPreferred
+VIDEO_RECORD_CONTROL	xiaomi.video.recordControl
+HDR_ENABLED	xiaomi.hdr.enabled
+ALGO_UP_ENABLED	xiaomi.algoup.enabled
+HDR_CHECKER_ENABLE	xiaomi.hdr.hdrChecker.enabled
+HDR_CHECKER_STATUS	xiaomi.hdr.hdrChecker.status
+HDR_CHECKER_SCENETYPE	xiaomi.hdr.hdrChecker.sceneType
+HDR_CHECKER_ADRC	xiaomi.hdr.hdrChecker.adrc
+HDR_MODE	xiaomi.hdr.hdrMode
+PARALLEL_PATH	xiaomi.parallel.path
+PARALLEL_ENABLED	xiaomi.parallel.enabled
+HHT_ENABLED	xiaomi.hht.enabled
+DEFLICKER_ENABLED	xiaomi.node.hfr.deflicker.enabled
+ULTRA_PIXEL_PORTRAIT_ENABLED	xiaomi.superportrait.enabled
+SUPER_RESOLUTION_ENABLED	xiaomi.superResolution.enabled
+MFNR_ENABLED	xiaomi.mfnr.enabled
+MFNR_FRAME_NUM	xiaomi.mfnr.frameNum
+SW_MFNR_ENABLED	xiaomi.swmf.enabled
+SINGLE_CAMERA_BOKEH	xiaomi.bokeh.enabled
+DUAL_BOKEH_ENABLE	xiaomi.bokehrear.enabled
+BOKEH_F_NUMBER	xiaomi.bokeh.fNumberApplied
+VIDEO_BOKEH_BACK_LEVEL	xiaomi.videoBokehParam.back
+VIDEO_BOKEH_FRONT_LEVEL	xiaomi.videoBokehParam.front
+VIDEO_FILTER_ID	xiaomi.videofilter.filterApplied
+VIDEO_FILTER_COLOR_RETENTION_BACK	xiaomi.colorRetention.enable
+VIDEO_FILTER_COLOR_RETENTION_FRONT	xiaomi.colorRetention.frontEnable
+VIDEO_BOKEH_COLOR_RETENTION_BACK_MODE	xiaomi.colorRetention.value
+VIDEO_BOKEH_COLOR_RETENTION_FRONT_MODE	xiaomi.colorRetention.frontValue
+ST_ENABLED	xiaomi.smoothTransition.enabled
+SAT_FALLBACK_ENABLE	xiaomi.smoothTransition.fallback
+ST_FAST_ZOOM_IN	xiaomi.smoothTransition.fastZoomIn
+SAT_FALLBACK_DISABLE	xiaomi.smoothTransition.disablefallback
+LENS_DIRTY_DETECT	xiaomi.ai.add.enabled
+PORTRAIT_LIGHTING	xiaomi.portrait.lighting
+CAMERA_AI_30	xiaomi.ai.segment.enabled
+FACE_AGE_ANALYZE_ENABLED	xiaomi.faceGenderAndAge.enabled
+FACE_SCORE_ENABLED	xiaomi.faceScore.enabled
+DEVICE_ORIENTATION	xiaomi.device.orientation
+BEAUTY_LEVEL	xiaomi.beauty.beautyLevelApplied
+BEAUTY_SKIN_COLOR	xiaomi.beauty.skinColorRatio
+BEAUTY_SLIM_FACE	xiaomi.beauty.slimFaceRatio
+BEAUTY_SKIN_SMOOTH	xiaomi.beauty.skinSmoothRatio
+BEAUTY_ENLARGE_EYE	xiaomi.beauty.enlargeEyeRatio
+BEAUTY_NOSE	xiaomi.beauty.noseRatio
+BEAUTY_RISORIUS	xiaomi.beauty.risoriusRatio
+BEAUTY_LIPS	xiaomi.beauty.lipsRatio
+BEAUTY_CHIN	xiaomi.beauty.chinRatio
+BEAUTY_NECK	xiaomi.beauty.neckRatio
+BEAUTY_SMILE	xiaomi.beauty.smileRatio
+BEAUTY_SLIM_NOSE	xiaomi.beauty.slimNoseRatio
+BEAUTY_HAIRLINE	xiaomi.beauty.hairlineRatio
+WATERMARK_AVAILABLETYPE	xiaomi.watermark.availableType
+WATERMARK_APPLIEDTYPE	xiaomi.watermark.typeApplied
+WATERMARK_TIME	xiaomi.watermark.time
+WATERMARK_FACE	xiaomi.watermark.face
+SNAP_SHOT_TORCH	xiaomi.snapshotTorch.enabled
+FRONT_MIRROR	xiaomi.flip.enabled
+BURST_CAPTURE_HINT	xiaomi.burst.captureHint
+BURST_SHOOT_FPS	xiaomi.burst.shootFPS
+BEAUTY_EYEBROW_DYE	xiaomi.beauty.eyeBrowDyeRatio
+BEAUTY_PUPIL_LINE	xiaomi.beauty.pupilLineRatio
+BEAUTY_JELLY_LIPS	xiaomi.beauty.lipGlossRatio
+BEAUTY_BLUSHER	xiaomi.beauty.blushRatio
+EYE_LIGHT_TYPE	xiaomi.beauty.eyeLightType
+EYE_LIGHT_STRENGTH	xiaomi.beauty.eyeLightStrength
+SUPER_NIGHT_SCENE_ENABLED	xiaomi.supernight.enabled
+MIVI_SUPER_NIGHT_MODE	xiaomi.mivi.supernight.mode
+CINEMATIC_PHOTO_ENABLED	xiaomi.mimovie.enabled
+BEAUTY_HEAD_SLIM	xiaomi.beauty.headSlimRatio
+BEAUTY_BODY_SLIM	xiaomi.beauty.bodySlimRatio
+BEAUTY_SHOULDER_SLIM	xiaomi.beauty.shoulderSlimRatio
+BEAUTY_LEG_SLIM	xiaomi.beauty.legSlimRatio
+WHOLE_BODY_SLIM	xiaomi.beauty.oneKeySlimRatio
+BUTT_SLIM	xiaomi.beauty.buttPlumpSlimRatio
+NORMAL_WIDE_LENS_DISTORTION_CORRECTION_LEVEL	xiaomi.distortion.distortionLevelApplied
+ULTRA_WIDE_LENS_DISTORTION_CORRECTION_LEVEL	xiaomi.distortion.ultraWideDistortionLevel
+SAT_ULTRA_WIDE_LENS_DISTORTION_CORRECTION_ENABLE	xiaomi.distortion.ultraWideDistortionEnable
+SCREEN_LIGHT_HINT	xiaomi.snapshot.front.ScreenLighting.enabled
+BACK_SOFT_LIGHT	xiaomi.softlightMode.enabled
+BACKWARD_CAPTURE_HINT	xiaomi.snapshot.backwardfetchframe.enabled
+SELECT_PRIORITY	org.codeaurora.qcamera3.iso_exp_priority.select_priority
+ISO_EXP	org.codeaurora.qcamera3.iso_exp_priority.use_iso_exp_priority
+USE_ISO_VALUE	org.codeaurora.qcamera3.iso_exp_priority.use_iso_value
+USE_CUSTOM_WB	xiaomi.camera.awb.cct
+SATURATION	org.codeaurora.qcamera3.saturation.use_saturation
+SHARPNESS_CONTROL	org.codeaurora.qcamera3.sharpness.strength
+EXPOSURE_METERING	org.codeaurora.qcamera3.exposure_metering.exposure_metering_mode
+RECORDING_END_STREAM	org.quic.camera.recording.endOfStream
+HDR10_VIDEO	org.quic.camera2.streamconfigs.HDRVideoMode
+AI_SCENE	xiaomi.ai.asd.enabled
+AI_MOON_EFFECT_ENABLED	xiaomi.ai.asd.AiMoonEffectEnabled
+AI_AIIE_PREVIEWENABLED	xiaomi.ai.asd.previewenabled
+AI_SCENE_APPLY	xiaomi.ai.asd.sceneApplied
+AI_SCENE_PERIOD	xiaomi.ai.asd.period
+CONTRAST_LEVEL	org.codeaurora.qcamera3.contrast.level
+IS_HFR_PREVIEW	xiaomi.hfrPreview.isHFRPreview
+HDR_BRACKET_MODE	org.codeaurora.qcamera3.ae_bracket.mode
+MULTIFRAME_INPUTNUM	xiaomi.multiframe.inputNum
+DEPURPLE	xiaomi.depurple.enabled
+MACRO_MODE	xiaomi.MacroMode.enabled
+CUSTOM_WATERMARK_TEXT	xiaomi.watermark.custom
+SAT_IS_ZOOMING	xiaomi.satIsZooming.satIsZooming
+CONTROL_CAPTURE_FOR_MULTIFRAME_FRAME_INDEX	xiaomi.burst.curReqIndex
+CONTROL_CAPTURE_FOR_MULTIFRAME_FRAME_COUNT	xiaomi.burst.totalReqNum
+HFPSVR_MODE	com.mediatek.streamingfeature.hfpsMode
+SMVR_MODE	com.mediatek.smvrfeature.smvrMode
+ZSL_CAPTURE_MODE	com.mediatek.control.capture.zsl.mode
+SANPSHOT_FLIP_MODE	com.mediatek.control.capture.flipmode
+CONTROL_REMOSAIC_HINT	com.mediatek.control.capture.remosaicenable
+CONTROL_CAPTURE_HINT_FOR_ISP_TUNING	com.mediatek.control.capture.hintForIspTuning
+CONTROL_ENABLE_REMOSAIC	xiaomi.remosaic.enabled
+CONTROL_CAPTURE_MTK_PROCESS_RAW_ENABLE	com.mediatek.control.capture.processRaw.enable
+CONTROL_ENABLE_SPECSHOT_MODE	xiaomi.specshot.mode.enabled
+CONTROL_DISTORTION_FPC_DATA	xiaomi.distortion.distortioFpcData
+HINT_FOR_RAW_REPROCESS	com.mediatek.control.capture.hintForRawReprocess
+POST_PROCESS_CROP_REGION	xiaomi.superResolution.cropRegionMtk
+MTK_STREAMING_FEATURE_PIP_DEVICES	com.mediatek.streamingfeature.pipDevices
+MTK_EXPOSURE_METERING_MODE	com.mediatek.3afeature.aeMeteringMode
+CONTROL_QUICK_PREVIEW	com.mediatek.configure.setting.initrequest
+MTK_CONFIGURE_SETTING_PROPRIETARY	com.mediatek.configure.setting.proprietaryRequest
+MTK_MULTI_CAM_CONFIG_SCALER_CROP_REGION	com.mediatek.multicamfeature.multiCamConfigScalerCropRegion
+MTK_HDR_KEY_DETECTION_MODE	com.mediatek.hdrfeature.hdrMode
+XIAOMI_AISHUTTER_FEATURE_ENABLED	xiaomi.aishutter.enabled
+XIAOMI_AISHUTTER_FEATURE_ENABLED_QCOM	xiaomi.ai.misd.motionCaptureEnabled
+ANCHOR_FRAME_TIMESTAMP	xiaomi.mfnr.anchorTimeStamp
+XIAOMI_AISHUTTER_EXIST_MOTION	xiaomi.aishutter.existmotion
+MTK_MULTI_CAM_FEATURE_MODE	com.mediatek.multicamfeature.multiCamFeatureMode
+CONTROL_NOTIFICATION_TRIGGER	com.mediatek.control.capture.early.notification.trigger
+CONTROL_CSHOT_FEATURE_CAPTURE	com.mediatek.cshotfeature.capture
+CONTROL_CAPTURE_SINGLE_YUV_NR	com.mediatek.control.capture.singleYuvNr
+CONTROL_CAPTURE_HIGH_QUALITY_REPROCESS	com.mediatek.control.capture.highQualityYuv
+CONTROL_CAPTURE_ISP_META_ENABLE	com.mediatek.control.capture.ispMetaEnable
+CONTROL_CAPTURE_ISP_META_REQUEST	com.mediatek.control.capture.ispTuningRequest
+CONTROL_CAPTURE_PACKED_RAW_ENABLE	com.mediatek.control.capture.packedRaw.enable
+CONTROL_CAPTURE_PACKED_RAW_SUPPORT	com.mediatek.control.capture.packedRaw.support
+CONTROL_CAPTURE_HINT_FOR_ISP_FRAME_TUNING_INDEX	com.mediatek.control.capture.hintForIspFrameTuningIndex
+CONTROL_CAPTURE_HINT_FOR_ISP_FRAME_INDEX	com.mediatek.control.capture.hintForIspFrameIndex
+CONTROL_CAPTURE_HINT_FOR_ISP_FRAME_COUNT	com.mediatek.control.capture.hintForIspFrameCount
+CONTROL_AI_SCENE_MODE	xiaomi.ai.asd.sceneDetected
+ON_TRIPOD_MODE	xiaomi.ai.misd.StateScene
+FLAW_DETECT_ENABLE	xiaomi.ai.flaw.enabled
+ASD_DIRTY_ENABLE	xiaomi.ai.asd.dirtyEnable
+PRO_VIDEO_LOG_ENABLED	xiaomi.pro.video.log.enabled
+THERMAL_LEVEL	xiaomi.thermal.thermalLevel
+CINEMATIC_VIDEO_ENABLED	xiaomi.pro.video.movie.enabled
+HISTOGRAM_STATS_ENABLED	xiaomi.pro.video.histogram.stats.enabled
+SHRINK_MEMORY_MODE	xiaomi.memory.shrinkMode
+ASD_ENABLE	xiaomi.asd.enabled
+COLOR_ENHANCE_ENABLED	xiaomi.colorenhancement.enabled
+HDR_BOKEH_ENABLED	xiaomi.bokeh.hdrEnabled
+TARGET_ZOOM	xiaomi.sat.targetzoom
+FLASH_CURRENT	xiaomi.softlightMode.current
+DEBUG_INFO_AS_WATERMARK	xiaomi.watermark.debug
+FLASH_MODE	xiaomi.flash.mode
+MI_STATISTICS_FACE_RECTANGLES	xiaomi.statistics.faceRectangles
+MI_PANORAMA_P2S_ENABLED	xiaomi.panorama.p2s.enabled
+CONTROL_SAT_FUSION_SHOT	xiaomi.capturefusion.isFusionOn
+TOF_LASERDIST	xiaomi.ai.misd.miaitof
+AMBILIGHT_MODE	xiaomi.super.night.mode
+AMBILIGHT_AE_TARGET	xiaomi.super.night.target
+MI_HDR_SR_ENABLED	xiaomi.hdr.sr.enabled
+QCOM_VIDEO_HDR_ENABLED	org.codeaurora.qcamera3.sessionParameters.EnableMFHDR
+SUPERNIGHT_RAW_ENABLED	xiaomi.supernight.raw.enabled
+MI_TUNING_MODE	xiaomi.movie.shot.mode
+IS_LLS_NEEDED	com.qti.stats_control.is_lls_needed
+IS_PARALLEL_SNAPSHOT	xiaomi.snapshot.isParallelSnapshot
+IMAGE_NAME	xiaomi.snapshot.imageName
+DYNAMIC_FPS_CONFIG	org.codeaurora.qcamera3.sessionParameters.dynamicFPSConfig
+EXTENDED_MAX_ZOOM	org.codeaurora.qcamera3.sessionParameters.ExtendedMaxZoom
+FRAME_RATIO	xiaomi.ai.deblur.cameraFrameRatio
+ENABLE_AI_PORTRAIT_DEBLUR	xiaomi.aiportraitdeblur.enabled
+
+===== CaptureResultVendorTags (113 champs) =====
+AUTOZOOM_BOUNDS	com.vidhance.autozoom.bounds
+AUTOZOOM_TARGET_BOUNDS_STABILIZED	com.vidhance.autozoom.target_bounds_stabilized
+AUTOZOOM_TARGET_BOUNDS_ZOOMED	com.vidhance.autozoom.target_bounds_zoomed
+AUTOZOOM_STATUS	com.vidhance.autozoom.status
+AUTOZOOM_ACTIVE_OBJECTS	com.vidhance.autozoom.active_objects
+AUTOZOOM_SELECTED_OBJECTS	com.vidhance.autozoom.selected_objects
+AUTOZOOM_PAUSED_OBJECTS	com.vidhance.autozoom.paused_objects
+AUTOZOOM_OBJECT_BOUNDS_STABILIZED	com.vidhance.autozoom.object_bounds_stabilized
+AUTOZOOM_OBJECT_BOUNDS_ZOOMED	com.vidhance.autozoom.object_bounds_zoomed
+AUTOZOOM_DELAYED_TARGET_BOUNDS_STABILIZED	com.vidhance.autozoom.delayed_target_bounds_stabilized
+AUTOZOOM_DELAYED_TARGET_BOUNDS_ZOOMED	com.vidhance.autozoom.delayed_target_bounds_zoomed
+BEAUTY_LEVEL	xiaomi.beauty.beautyLevelApplied
+BEAUTY_SKIN_COLOR	xiaomi.beauty.skinColorRatio
+BEAUTY_SLIM_FACE	xiaomi.beauty.slimFaceRatio
+BEAUTY_SKIN_SMOOTH	xiaomi.beauty.skinSmoothRatio
+BEAUTY_ENLARGE_EYE	xiaomi.beauty.enlargeEyeRatio
+BEAUTY_NOSE	xiaomi.beauty.noseRatio
+BEAUTY_RISORIUS	xiaomi.beauty.risoriusRatio
+BEAUTY_LIPS	xiaomi.beauty.lipsRatio
+BEAUTY_CHIN	xiaomi.beauty.chinRatio
+BEAUTY_NECK	xiaomi.beauty.neckRatio
+BEAUTY_SMILE	xiaomi.beauty.smileRatio
+BEAUTY_SLIM_NOSE	xiaomi.beauty.slimNoseRatio
+BEAUTY_HAIRLINE	xiaomi.beauty.hairlineRatio
+BEAUTY_EYEBROW_DYE	xiaomi.beauty.eyeBrowDyeRatio
+BEAUTY_PUPIL_LINE	xiaomi.beauty.pupilLineRatio
+BEAUTY_JELLY_LIPS	xiaomi.beauty.lipGlossRatio
+BEAUTY_BLUSHER	xiaomi.beauty.blushRatio
+EYE_LIGHT_TYPE	xiaomi.beauty.eyeLightType
+EYE_LIGHT_STRENGTH	xiaomi.beauty.eyeLightStrength
+SUPER_NIGHT_SCENE_ENABLED	xiaomi.supernight.enabled
+BEAUTY_HEAD_SLIM	xiaomi.beauty.headSlimRatio
+BEAUTY_BODY_SLIM	xiaomi.beauty.bodySlimRatio
+BEAUTY_SHOULDER_SLIM	xiaomi.beauty.shoulderSlimRatio
+BEAUTY_LEG_SLIM	xiaomi.beauty.legSlimRatio
+WHOLE_BODY_SLIM	xiaomi.beauty.oneKeySlimRatio
+BUTT_SLIM	xiaomi.beauty.buttPlumpSlimRatio
+FRONT_SINGLE_CAMERA_BOKEH	xiaomi.bokeh.enabled
+CONTROL_ENABLE_REMOSAIC	xiaomi.remosaic.enabled
+CONTROL_ENABLE_SPECSHOT_DETECTED	xiaomi.specshot.mode.detected
+CONTROL_ENABLE_SPECSHOT_MODE	xiaomi.specshot.mode.enabled
+ULTRA_WIDE_LENS_DISTORTION_CORRECTION_LEVEL	xiaomi.distortion.ultraWideDistortionLevel
+DEPURPLE	xiaomi.depurple.enabled
+REAR_BOKEH_ENABLE	xiaomi.bokehrear.enabled
+MFNR_ENABLED	xiaomi.mfnr.enabled
+SW_MFNR_ENABLED	xiaomi.swmf.enabled
+HHT_FRAMENUMBER	xiaomi.hht.frameNumber
+HHT_DISABLED	xiaomi.hht.disabled
+VIDEO_RECORD_STATE	xiaomi.video.recordState
+STATISTICS_FACE_INFO	xiaomi.faceAnalyzeResult.result
+STATISTICS_FACE_AGE	xiaomi.faceAnalyzeResult.age
+STATISTICS_FACE_GENDER	xiaomi.faceAnalyzeResult.gender
+STATISTICS_FACE_FACESCORE	xiaomi.faceAnalyzeResult.score
+STATISTICS_FACE_PROP	xiaomi.faceAnalyzeResult.prop
+SENSOR_HDR_ENABLE	org.quic.camera2.statsconfigs.AECIsInsensorHDR
+SCENE_DETECTION_RESULT	xiaomi.scene.result
+AEC_LUX	com.xiaomi.statsconfigs.AecLux
+REAL_BV	xiaomi.sat.real.bv
+AI_SCENE_ENABLE	xiaomi.ai.asd.enabled
+AI_SCENE_DETECTED	xiaomi.ai.asd.sceneDetected
+AI_HDR_DETECTED	xiaomi.hdr.hdrDetected
+LENS_DIRTY_DETECTED	xiaomi.ai.add.lensDirtyDetected
+AWB_FRAME_CONTROL	xiaomi.camera.awb.colorTemperature
+AEC_FRAME_CONTROL	org.quic.camera2.statsconfigs.AECFrameControl
+AF_FRAME_CONTROL	org.quic.camera2.statsconfigs.AFFrameControl
+HISTOGRAM_STATS	xiaomi.histogram.stats
+AISHUT_EXIST_MOTION	xiaomi.aishutter.existmotion
+P2_KEY_NOTIFICATION_RESULT	com.mediatek.control.capture.next.ready
+IS_DEPTH_FOCUS	org.quic.camera.isDepthFocus.isDepthFocus
+FAST_ZOOM_RESULT	xiaomi.smoothTransition.result
+HDR_CHECKER_EV_VALUES	xiaomi.hdr.hdrChecker
+HDR_CHECKER_SCENETYPE	xiaomi.hdr.hdrChecker.sceneType
+HDR_CHECKER_ADRC	xiaomi.hdr.hdrChecker.adrc
+HDR_MODE	xiaomi.hdr.hdrMode
+EXIF_INFO_VALUES	xiaomi.debugInfo.info
+ULTRA_WIDE_RECOMMENDED_RESULT	xiaomi.ai.misd.ultraWideRecommended
+BEAUTY_BODY_SLIM_COUNT	xiaomi.beauty.bodySlimCnt
+IS_SR_ENABLE	xiaomi.superResolution.enabled
+POST_PROCESS_CROP_REGION	xiaomi.superResolution.cropRegionMtk
+IS_HDR_ENABLE	xiaomi.hdr.enabled
+REMOSAIC_DETECTED	xiaomi.remosaic.detected
+HISTOGRAM_STATS_ENABLED	xiaomi.pro.video.histogram.stats.enabled
+SEMANTIC_SCENE	xiaomi.ai.misd.SemanticScene
+NON_SEMANTIC_SCENE	xiaomi.ai.misd.NonSemanticScene
+STATE_SCENE	xiaomi.ai.misd.StateScene
+DXO_ASD_SCENE	xiaomi.ai.asd.sceneDetectedExt
+DXO_ASD_SCENE_AF	xiaomi.ai.asd.sceneDetectedAFResult
+DXO_ASD_SCENE_AE	xiaomi.ai.asd.sceneDetectedAEResult
+DISTORTION_FPC_DATA	xiaomi.distortion.distortioFpcData
+SAT_MATER_CAMERA_ID	xiaomi.smoothTransition.masterCameraId
+SAT_MASTER_PHYSICAL_CAMERA_ID	xiaomi.smoothTransition.physicalCameraId
+FAKE_SAT_ENABLE	xiaomi.FakeSat.enabled
+SAT_FALLBACK_DETECTED	xiaomi.smoothTransition.detected
+SAT_DBG_INFO	xiaomi.sat.dbg.satDbgInfo
+HDR_MOTION_DETECTED	xiaomi.ai.misd.hdrmotionDetected
+SUPER_NIGHT_EXIF	xiaomi.ai.misd.SuperNightExif
+IS_LLS_NEEDED	com.qti.stats_control.is_lls_needed
+SUPER_NIGHT_CHECKER_EV	xiaomi.supernight.checker
+SAT_FALLBACKROLE	xiaomi.smoothTransition.fallbackRole
+ZOOM_MAP_ROI	xiaomi.smoothTransition.mapROI
+IS_SAT_MAP_DISPLAY	xiaomi.smoothTransition.isSatMapDisplay
+MI_STATISTICS_FACE_RECTANGLES	xiaomi.statistics.faceRectangles
+SAT_FUSION_SHOT_PIPELINE_READY	xiaomi.capturefusion.isPipelineReady
+ANCHOR_FRAME_TIMESTAMP	xiaomi.mfnr.anchorTimeStamp
+AMBILIGHT_AE_EXPOSURE	xiaomi.super.night.exposure
+MTK_AISHUT_EXPOSURE_TIME	com.mediatek.3afeature.aishutExposuretime
+MTK_AISHUT_ISO	com.mediatek.3afeature.aishutISO
+SUPER_NIGHT_SE_CAPTURE_TIME	xiaomi.ai.misd.SuperNightCaptureExpTime
+MI_MOTION_VELOCITY	xiaomi.ai.misd.motionVelocity
+MI_MOTION_SKIP_VELOCITY	xiaomi.ai.misd.skipMotionVelocity
+USE_CUSTOM_WB	xiaomi.camera.awb.cct
+LASER_DIST	xiaomi.ai.misd.laserDist
+MI_AI_TOF	xiaomi.ai.misd.miaitof
+
+
+================================================================================================
+11. ANNEXES EXTERNES DE REFERENCE (fichiers deja livres dans /storage/emulated/0/Download/)
+================================================================================================
+Ce document est autonome pour l'implementation. Pour les preuves detaillees (sorties brutes
+de dumpsys, dexdump, listes completes, mapping URL->classe), ouvrir :
+
+- ETAPE1.txt                  : inventaire live tucana (15 devices, caracteristiques, resolutions,
+                                dumpsys camera, capacites par device, OIS/AF, ROM de portage).
+- ETAPE2.txt                  : vendor tags, modes de session, vendor tag classes MiuiCamera.
+- ETAPE2_annexe_vendor_tags.txt : les 391 tags (97 characteristics + 181 request + 113 result)
+                                  — reproduits en section 10 ci-dessus.
+- ETAPE2_annexe_camera-feature.xml : XML camera-feature vestige (non lu par le systeme).
+- ETAPE3.txt                  : analyse des 24 .so de l'app, 640 Java_*, configs /vendor/etc/camera,
+                                camxoverridesettings.txt, conclusion tout-algo-dans-la-HAL.
+- ETAPE3_annexe_libs_app.txt  : 24 bibliotheques de l'app avec tailles.
+- ETAPE3_annexe_jni.txt       : 640 fonctions JNI (Java_*) des 24 .so.
+- ETAPE3_annexe_vendor_hal.txt : .so du HAL vendor CamX + configs vendor.
+- ETAPE4.txt                  : manifest, permissions, composants, classes externes, stub cloud,
+                                hiddenapi/miuicore, endpoints reseau, version 4.3.
+- ETAPE4_annexe_manifest.txt  : manifest decodé en clair.
+- ETAPE4_annexe_ext_refs.txt  : 1 519 references externes (framework + internal + miui.cloud).
+- ETAPE4_annexe_urls.txt      : mapping URL -> classe/requete (171 lignes).
+- ETAPE4_annexe_miui_core.txt : 1 649 classes definies dans miui.apk (com.miui.core v1.20.0.0).
+- ETAPE4_annexe_app_pkgs.txt  : paquets/classes com/miui, com/xiaomi, com/ss, com/google, etc.
+- ETAPE5.txt                  : synthese finale, corrections (remapid sans effet, pas de framework
+                                MIUI requis, zxing.jar vestige, ne pas dependre de com.miui.core),
+                                plan d'implementation en Phases 0-5 et matrice de faisabilite.
+
+Fichier precedent encore present : tucana_camera_vendor_exploit.txt (notes de reconnaissance
+initiales du 30/12).
+
+Rappel de lecture : [PUBLIC] = camera2/CameraX public ; [PRIV] = priv-app + privapp-permissions
++ hiddenapi whitelist (module Magisk, section 6) ou root equivalent ; [HAL] = interne au HAL
+vendor, non atteignable depuis une app, seulement pilote par tags/sessionType/formats.
+Tout element non prouve est marque UNVERIFIED ; les valeurs sans source citee viennent des
+annexes listees ci-dessus.

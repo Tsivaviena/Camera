@@ -1,0 +1,6 @@
+id=tucanacam
+name=TucanaCam (priv-app + hiddenapi)
+version=1.0.0
+versionCode=1
+author=TucanaCam
+description=Installe TucanaCam comme priv-app avec permissions privilegiees et whitelist hiddenapi pour Xiaomi Tucana (Mi CC9 Pro / Mi Note 10).
