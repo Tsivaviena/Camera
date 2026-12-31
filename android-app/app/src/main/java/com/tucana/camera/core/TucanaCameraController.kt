@@ -1036,17 +1036,17 @@ class TucanaCameraController(private val context: Context) {
         }
 
         if (isBracket) {
-            val batch: List<Bitmap>?
-            val liftNight: Boolean
-            synchronized(bracketLock) {
+            var liftNight = false
+            val batch: List<Bitmap> = synchronized(bracketLock) {
                 pendingBracketFrames.add(decoded)
                 if (pendingBracketFrames.size < expectedBracketCount) {
                     return
                 }
-                batch = pendingBracketFrames.toList()
+                val frames = pendingBracketFrames.toList()
                 pendingBracketFrames.clear()
                 expectedBracketCount = 0
                 liftNight = bracketIsNight
+                frames
             }
             val fused = ImageProcessingEngine.fuseFrames(batch, liftShadows = liftNight)
             batch.forEach { if (it !== fused) runCatching { it.recycle() } }
