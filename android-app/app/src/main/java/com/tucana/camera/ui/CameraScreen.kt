@@ -251,20 +251,21 @@ fun CameraScreen(
                 statusText = diagStatus,
                 exportBusy = exportInProgress,
                 onExport = {
-                    if (exportInProgress) return@DiagnosticSheet
-                    exportInProgress = true
-                    exportScope.launch {
-                        val uri = withContext(Dispatchers.IO) {
-                            val report = controller.getProbeReport()
-                            HalCapabilityProbe.exportToDownloads(context, report)
+                    if (!exportInProgress) {
+                        exportInProgress = true
+                        exportScope.launch {
+                            val uri = withContext(Dispatchers.IO) {
+                                val report = controller.getProbeReport()
+                                HalCapabilityProbe.exportToDownloads(context, report)
+                            }
+                            diagStatus = if (uri != null) {
+                                "Exporté dans Téléchargements (tucanacam_probe_*.json)"
+                            } else {
+                                "Échec export JSON"
+                            }
+                            exportInProgress = false
+                            reportRefreshTick++
                         }
-                        diagStatus = if (uri != null) {
-                            "Exporté dans Téléchargements (tucanacam_probe_*.json)"
-                        } else {
-                            "Échec export JSON"
-                        }
-                        exportInProgress = false
-                        reportRefreshTick++
                     }
                 },
                 onResetCache = {
@@ -822,7 +823,8 @@ private fun DiagnosticSheet(
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
             ) {
-                if (!report.lastCrash.isNullOrBlank()) {
+                val lastCrashText = report.lastCrash
+                if (!lastCrashText.isNullOrBlank()) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -838,7 +840,7 @@ private fun DiagnosticSheet(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            report.lastCrash.lines().take(6).joinToString("\n"),
+                            lastCrashText.lines().take(6).joinToString("\n"),
                             color = Color(0xFFFECACA),
                             fontSize = 10.sp,
                             fontFamily = FontFamily.Monospace

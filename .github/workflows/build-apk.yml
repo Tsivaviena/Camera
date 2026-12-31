@@ -46,7 +46,7 @@ jobs:
       - name: Build Debug & Release APKs
         env:
           APP_ID: ${{ github.event.inputs.application_id || 'com.android.camera' }}
-        run: gradle assembleDebug assembleRelease -PtucanaAppId="${APP_ID}" --no-daemon
+        run: gradle assembleDebug assembleRelease -PtucanaAppId="${APP_ID}" --no-daemon --console=plain
 
       - name: Package Magisk Module Zip
         working-directory: ${{ github.workspace }}

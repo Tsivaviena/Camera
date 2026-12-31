@@ -11,9 +11,10 @@ import java.util.concurrent.ConcurrentHashMap
  * Never throws: unsupported keys or blocked hiddenapi constructors are cached once.
  */
 object VendorTagBridge {
-    private val charKeyCache = ConcurrentHashMap<String, CameraCharacteristics.Key<*>?>()
-    private val reqKeyCache = ConcurrentHashMap<String, CaptureRequest.Key<*>?>()
-    private val resKeyCache = ConcurrentHashMap<String, CaptureResult.Key<*>?>()
+    private object MissingKey
+    private val charKeyCache = ConcurrentHashMap<String, Any>()
+    private val reqKeyCache = ConcurrentHashMap<String, Any>()
+    private val resKeyCache = ConcurrentHashMap<String, Any>()
 
     private class MutableTagStat(
         val kind: String,
@@ -113,13 +114,23 @@ object VendorTagBridge {
             return null
         }
         val cacheId = "$name|${type.name}"
-        val key = charKeyCache.getOrPut(cacheId) {
-            runCatching {
+        val cached = charKeyCache[cacheId]
+        val key: CameraCharacteristics.Key<*> = if (cached != null) {
+            if (cached === MissingKey) return null
+            cached as CameraCharacteristics.Key<*>
+        } else {
+            val created = runCatching {
                 charConstructor?.newInstance(name, type)
             }.onFailure { t ->
                 recordTag("CHAR", name, ok = false, error = "${t.javaClass.simpleName}: ${t.message}")
             }.getOrNull()
-        } ?: return null
+            if (created == null) {
+                charKeyCache[cacheId] = MissingKey
+                return null
+            }
+            charKeyCache[cacheId] = created
+            created
+        }
 
         return runCatching {
             val v = characteristics.get(key as CameraCharacteristics.Key<T>)
@@ -147,13 +158,23 @@ object VendorTagBridge {
             return false
         }
         val cacheId = "$name|${type.name}"
-        val key = reqKeyCache.getOrPut(cacheId) {
-            runCatching {
+        val cached = reqKeyCache[cacheId]
+        val key: CaptureRequest.Key<*> = if (cached != null) {
+            if (cached === MissingKey) return false
+            cached as CaptureRequest.Key<*>
+        } else {
+            val created = runCatching {
                 reqConstructor?.newInstance(name, type)
             }.onFailure { t ->
                 recordTag("REQ", name, ok = false, error = "${t.javaClass.simpleName}: ${t.message}")
             }.getOrNull()
-        } ?: return false
+            if (created == null) {
+                reqKeyCache[cacheId] = MissingKey
+                return false
+            }
+            reqKeyCache[cacheId] = created
+            created
+        }
 
         return runCatching {
             builder.set(key as CaptureRequest.Key<T>, value)
@@ -172,11 +193,21 @@ object VendorTagBridge {
     ): T? {
         if (reflectionBlocked) return null
         val cacheId = "$name|${type.name}"
-        val key = resKeyCache.getOrPut(cacheId) {
-            runCatching {
+        val cached = resKeyCache[cacheId]
+        val key: CaptureResult.Key<*> = if (cached != null) {
+            if (cached === MissingKey) return null
+            cached as CaptureResult.Key<*>
+        } else {
+            val created = runCatching {
                 resConstructor?.newInstance(name, type)
             }.getOrNull()
-        } ?: return null
+            if (created == null) {
+                resKeyCache[cacheId] = MissingKey
+                return null
+            }
+            resKeyCache[cacheId] = created
+            created
+        }
 
         return runCatching {
             val v = result.get(key as CaptureResult.Key<T>)

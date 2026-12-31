@@ -1238,55 +1238,57 @@ class TucanaCameraController(private val context: Context) {
             previewSurface?.release()
             previewSurface = Surface(texture)
 
-            val pSurface = previewSurface ?: run {
+            val pSurface = previewSurface
+            if (pSurface == null) {
                 releaseRecorder()
-                return@runCatching
-            }
-            val surfaces = listOf(pSurface, recorder.surface)
-            sessionFactory.createSessionSafe(
-                device = device,
-                modeName = "VIDEO_REC",
-                preferredSessionType = preferredSessionTypeForMode(CameraMode.VIDEO, device.id),
-                surfaces = surfaces,
-                executor = bgExecutor,
-                onConfigured = { session, actualType ->
-                    if (cameraDevice !== device || mediaRecorder !== recorder) {
-                        runCatching { session.close() }
-                        return@createSessionSafe
-                    }
-                    runCatching {
-                        captureSession = session
-                        activeSessionType = actualType
-                        val b = device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD).apply {
-                            addTarget(pSurface)
-                            addTarget(recorder.surface)
-                            applyAllSettingsToBuilder(this, forCapture = false)
-                        }
-                        session.setRepeatingRequest(b.build(), captureCallback, backgroundHandler)
-                        recorder.start()
-                        _state.update { it.copy(isRecording = true, recordingSeconds = 0) }
-                        recordingTimerJob?.cancel()
-                        recordingTimerJob = scope.launch {
-                            while (_state.value.isRecording) {
-                                delay(1000L)
-                                _state.update { s -> s.copy(recordingSeconds = s.recordingSeconds + 1) }
+                runCatching { tempFile.delete() }
+            } else {
+                val surfaces = listOf(pSurface, recorder.surface)
+                sessionFactory.createSessionSafe(
+                    device = device,
+                    modeName = "VIDEO_REC",
+                    preferredSessionType = preferredSessionTypeForMode(CameraMode.VIDEO, device.id),
+                    surfaces = surfaces,
+                    executor = bgExecutor,
+                    onConfigured = { session, actualType ->
+                        if (cameraDevice !== device || mediaRecorder !== recorder) {
+                            runCatching { session.close() }
+                        } else {
+                            runCatching {
+                                captureSession = session
+                                activeSessionType = actualType
+                                val b = device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD).apply {
+                                    addTarget(pSurface)
+                                    addTarget(recorder.surface)
+                                    applyAllSettingsToBuilder(this, forCapture = false)
+                                }
+                                session.setRepeatingRequest(b.build(), captureCallback, backgroundHandler)
+                                recorder.start()
+                                _state.update { it.copy(isRecording = true, recordingSeconds = 0) }
+                                recordingTimerJob?.cancel()
+                                recordingTimerJob = scope.launch {
+                                    while (_state.value.isRecording) {
+                                        delay(1000L)
+                                        _state.update { s -> s.copy(recordingSeconds = s.recordingSeconds + 1) }
+                                    }
+                                }
+                            }.onFailure { err ->
+                                TucanaLogger.error("VIDEO", "recorder.start or repeating request failed", "id=${device.id}", err)
+                                releaseRecorder()
+                                runCatching { tempFile.delete() }
+                                _state.update { it.copy(errorMessage = "Démarrage vidéo impossible: ${err.message}", isRecording = false) }
+                                scope.launch { openCameraForCurrentState() }
                             }
                         }
-                    }.onFailure { err ->
-                        TucanaLogger.error("VIDEO", "recorder.start or repeating request failed", "id=${device.id}", err)
+                    },
+                    onFailed = { err ->
+                        TucanaLogger.error("VIDEO", "Video session configure failed", err)
+                        _state.update { it.copy(errorMessage = err, isRecording = false) }
                         releaseRecorder()
                         runCatching { tempFile.delete() }
-                        _state.update { it.copy(errorMessage = "Démarrage vidéo impossible: ${err.message}", isRecording = false) }
-                        scope.launch { openCameraForCurrentState() }
                     }
-                },
-                onFailed = { err ->
-                    TucanaLogger.error("VIDEO", "Video session configure failed", err)
-                    _state.update { it.copy(errorMessage = err, isRecording = false) }
-                    releaseRecorder()
-                    runCatching { tempFile.delete() }
-                }
-            )
+                )
+            }
         }.onFailure { err ->
             _state.update { it.copy(errorMessage = "Vidéo impossible: ${err.message}", isRecording = false) }
             releaseRecorder()

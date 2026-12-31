@@ -93,8 +93,18 @@ object HalCapabilityProbe {
         val runtimeObj = JSONObject()
         report.runtimeSnapshot.forEach { (k, v) ->
             when (v) {
-                is Map<*, *> -> runtimeObj.put(k, JSONObject(v))
-                is Collection<*> -> runtimeObj.put(k, JSONArray(v))
+                is Map<*, *> -> {
+                    val sub = JSONObject()
+                    v.forEach { (mk, mv) ->
+                        if (mk != null) sub.put(mk.toString(), mv ?: JSONObject.NULL)
+                    }
+                    runtimeObj.put(k, sub)
+                }
+                is Collection<*> -> {
+                    val arr = JSONArray()
+                    v.forEach { item -> arr.put(item ?: JSONObject.NULL) }
+                    runtimeObj.put(k, arr)
+                }
                 null -> runtimeObj.put(k, JSONObject.NULL)
                 else -> runtimeObj.put(k, v)
             }
