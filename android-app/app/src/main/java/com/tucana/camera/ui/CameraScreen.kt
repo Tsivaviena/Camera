@@ -5,6 +5,8 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -49,6 +51,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -112,6 +115,7 @@ fun CameraScreen(
             )
 
             // Viewfinder container (black letterbox around true-aspect preview)
+            val currentZoom by rememberUpdatedState(state.zoomRatio)
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
@@ -121,7 +125,7 @@ fun CameraScreen(
                     .pointerInput(state.maxZoomRatio) {
                         detectTransformGestures { _, _, zoomChange, _ ->
                             if (zoomChange != 1f) {
-                                controller.updateZoom(state.zoomRatio * zoomChange)
+                                controller.updateZoom(currentZoom * zoomChange)
                             }
                         }
                     }
@@ -418,19 +422,70 @@ private fun ZoomControlStrip(
             val sliderPos = ((kotlin.math.ln(zoomRatio.toDouble().coerceIn(minZ, maxZ)) - logMin) / (logMax - logMin))
                 .toFloat()
                 .coerceIn(0f, 1f)
-            Slider(
-                value = sliderPos,
-                onValueChange = { t ->
-                    val z = kotlin.math.exp(logMin + t * (logMax - logMin)).toFloat()
-                    onSelectZoom(z)
-                },
-                valueRange = 0f..1f,
-                colors = SliderDefaults.colors(
-                    thumbColor = TucanaColors.Brass,
-                    activeTrackColor = TucanaColors.Brass
-                ),
-                modifier = Modifier.weight(1f)
-            )
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(34.dp)
+                    .pointerInput(maxZoom) {
+                        detectTapGestures { offset ->
+                            val t = (offset.x / size.width.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
+                            val z = kotlin.math.exp(logMin + t * (logMax - logMin)).toFloat()
+                            onSelectZoom(z)
+                        }
+                    }
+                    .pointerInput(maxZoom) {
+                        detectHorizontalDragGestures { change, _ ->
+                            change.consume()
+                            val t = (change.position.x / size.width.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
+                            val z = kotlin.math.exp(logMin + t * (logMax - logMin)).toFloat()
+                            onSelectZoom(z)
+                        }
+                    }
+            ) {
+                Canvas(modifier = Modifier.fillMaxWidth().height(18.dp)) {
+                    val cy = size.height / 2f
+                    val trackW = size.width
+                    val thumbX = trackW * sliderPos
+                    // Inactive thin rail
+                    drawLine(
+                        color = Color(0x66FFFFFF),
+                        start = Offset(0f, cy),
+                        end = Offset(trackW, cy),
+                        strokeWidth = 3f
+                    )
+                    // Active brass rail
+                    drawLine(
+                        color = TucanaColors.Brass,
+                        start = Offset(0f, cy),
+                        end = Offset(thumbX, cy),
+                        strokeWidth = 4f
+                    )
+                    // Optical stop ticks
+                    stops.forEach { stop ->
+                        val tickT = ((kotlin.math.ln(stop.toDouble().coerceIn(minZ, maxZ)) - logMin) / (logMax - logMin))
+                            .toFloat()
+                            .coerceIn(0f, 1f)
+                        val tx = trackW * tickT
+                        drawCircle(
+                            color = if (tickT <= sliderPos) TucanaColors.Brass else Color(0x99FFFFFF),
+                            radius = 3.5f,
+                            center = Offset(tx, cy)
+                        )
+                    }
+                    // Clean circular thumb
+                    drawCircle(
+                        color = Color.Black,
+                        radius = 15f,
+                        center = Offset(thumbX, cy)
+                    )
+                    drawCircle(
+                        color = TucanaColors.Brass,
+                        radius = 12f,
+                        center = Offset(thumbX, cy)
+                    )
+                }
+            }
         }
     }
 }
@@ -875,6 +930,33 @@ private fun DiagnosticSheet(
                             fontSize = 10.sp,
                             fontFamily = FontFamily.Monospace
                         )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
+
+                if (report.processExitReasons.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color(0x28F59E0B), RoundedCornerShape(8.dp))
+                            .border(1.dp, TucanaColors.Brass, RoundedCornerShape(8.dp))
+                            .padding(10.dp)
+                    ) {
+                        Text(
+                            "Arrêts système Android récents (ANR / Natif)",
+                            color = TucanaColors.Brass,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        report.processExitReasons.take(4).forEach { entry ->
+                            Text(
+                                entry,
+                                color = TucanaColors.TextPrimary,
+                                fontSize = 9.sp,
+                                fontFamily = FontFamily.Monospace
+                            )
+                        }
                     }
                     Spacer(Modifier.height(10.dp))
                 }

@@ -12,6 +12,7 @@ import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.Executors
 import kotlin.math.max
 
 /**
@@ -25,6 +26,9 @@ object TucanaLogger {
 
     private val events = CopyOnWriteArrayList<DiagLogEntry>()
     private val fileLock = Any()
+    private val ioExecutor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "TucanaLogIO").apply { isDaemon = true }
+    }
 
     @Volatile
     private var appContext: Context? = null
@@ -114,17 +118,26 @@ object TucanaLogger {
         while (events.size > MAX_EVENTS) {
             runCatching { events.removeAt(0) }
         }
-        val ctx = appContext ?: return
-        synchronized(fileLock) {
-            runCatching {
-                val f = File(ctx.filesDir, LOG_FILE_NAME)
-                f.appendText(toJsonLine(entry) + "\n", Charsets.UTF_8)
-                // Compact periodically when file gets larger than 2 * MAX_EVENTS
-                if (f.length() > 380_000L) {
-                    val tail = events.toList().takeLast(MAX_EVENTS)
-                    f.writeText(tail.joinToString("\n") { toJsonLine(it) } + "\n", Charsets.UTF_8)
+        val writeBlock = {
+            val ctx = appContext
+            if (ctx != null) {
+                synchronized(fileLock) {
+                    runCatching {
+                        val f = File(ctx.filesDir, LOG_FILE_NAME)
+                        f.appendText(toJsonLine(entry) + "\n", Charsets.UTF_8)
+                        // Compact periodically when file gets larger than 2 * MAX_EVENTS
+                        if (f.length() > 380_000L) {
+                            val tail = events.toList().takeLast(MAX_EVENTS)
+                            f.writeText(tail.joinToString("\n") { toJsonLine(it) } + "\n", Charsets.UTF_8)
+                        }
+                    }
                 }
             }
+        }
+        if (entry.level == "FATAL") {
+            writeBlock()
+        } else {
+            runCatching { ioExecutor.execute(writeBlock) }
         }
     }
 
@@ -136,6 +149,48 @@ object TucanaLogger {
             val f = File(ctx.filesDir, CRASH_FILE_NAME)
             if (f.exists() && f.length() > 0L) f.readText(Charsets.UTF_8) else null
         }.getOrNull()
+    }
+
+    fun getHistoricalExitReasons(context: Context): List<String> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return emptyList()
+        return runCatching {
+            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+            am.getHistoricalProcessExitReasons(context.packageName, 0, 8).map { info ->
+                val reasonName = when (info.reason) {
+                    1 -> "EXIT_SELF"
+                    2 -> "SIGNALED"
+                    3 -> "LOW_MEMORY"
+                    4 -> "CRASH"
+                    5 -> "CRASH_NATIVE"
+                    6 -> "ANR"
+                    7 -> "INITIALIZATION_FAILURE"
+                    8 -> "PERMISSION_CHANGE"
+                    9 -> "EXCESSIVE_RESOURCE_USAGE"
+                    10 -> "USER_REQUESTED"
+                    11 -> "USER_STOPPED"
+                    12 -> "DEPENDENCY_DIED"
+                    13 -> "OTHER"
+                    14 -> "FREEZER"
+                    15 -> "PACKAGE_STATE_CHANGE"
+                    16 -> "PACKAGE_UPDATED"
+                    else -> "UNKNOWN(${info.reason})"
+                }
+                val desc = info.description?.replace('\n', ' ')?.take(200).orEmpty()
+                val traceHint = if (info.reason == 5 || info.reason == 6) {
+                    runCatching {
+                        info.traceInputStream?.bufferedReader()?.useLines { lines ->
+                            lines.take(8).joinToString(" | ").take(360)
+                        }.orEmpty()
+                    }.getOrDefault("")
+                } else ""
+                val extra = listOfNotNull(
+                    desc.takeIf { it.isNotBlank() },
+                    traceHint.takeIf { it.isNotBlank() }?.let { "trace=$it" }
+                ).joinToString(" · ")
+                "ts=${info.timestamp} reason=$reasonName status=${info.status} pss=${info.pss / 1024}MB" +
+                    if (extra.isNotBlank()) " · $extra" else ""
+            }
+        }.getOrDefault(emptyList())
     }
 
     fun clearLogs() {

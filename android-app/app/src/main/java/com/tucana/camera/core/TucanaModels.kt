@@ -242,6 +242,7 @@ data class ProbeReport(
     val diagEvents: List<DiagLogEntry> = emptyList(),
     val runtimeSnapshot: Map<String, Any?> = emptyMap(),
     val lastCrash: String? = null,
+    val processExitReasons: List<String> = emptyList(),
     val vendorTagReflectionError: String = "",
     val generatedAtMs: Long = System.currentTimeMillis()
 )

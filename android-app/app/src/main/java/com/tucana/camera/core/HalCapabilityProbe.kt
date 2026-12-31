@@ -70,6 +70,7 @@ object HalCapabilityProbe {
             diagEvents = TucanaLogger.getEvents(),
             runtimeSnapshot = runtime,
             lastCrash = TucanaLogger.getLastCrash(),
+            processExitReasons = TucanaLogger.getHistoricalExitReasons(context),
             vendorTagReflectionError = VendorTagBridge.reflectionError
         )
     }
@@ -111,6 +112,7 @@ object HalCapabilityProbe {
         }
         root.put("runtimeSnapshot", runtimeObj)
         root.put("lastCrash", report.lastCrash ?: JSONObject.NULL)
+        root.put("processExitReasons", JSONArray(report.processExitReasons))
 
         val camerasArr = JSONArray()
         report.cameras.forEach { c ->
