@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.tucana.camera.core.CameraMode
 import com.tucana.camera.core.TucanaCameraController
+import com.tucana.camera.core.TucanaLogger
 
 class MainActivity : ComponentActivity() {
 
@@ -39,6 +40,7 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
         hasCameraPermission = grants[Manifest.permission.CAMERA] == true
+        TucanaLogger.info("PERMS", "Permission result", grants.entries.joinToString { "${it.key.substringAfterLast('.')}=${it.value}" })
         if (hasCameraPermission) {
             controller.startThread()
             controller.openCameraForCurrentState()
@@ -47,6 +49,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        TucanaLogger.installCrashHandler(applicationContext)
+        TucanaLogger.info("LIFECYCLE", "MainActivity onCreate")
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         controller = TucanaCameraController(applicationContext)
 
@@ -111,6 +115,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        TucanaLogger.info("LIFECYCLE", "MainActivity onResume")
         if (hasCameraPermission) {
             controller.startThread()
             controller.openCameraForCurrentState()
@@ -118,13 +123,15 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onPause() {
+        TucanaLogger.info("LIFECYCLE", "MainActivity onPause")
         if (::controller.isInitialized) {
-            controller.closeSessionAndDevice()
+            controller.onPause()
         }
         super.onPause()
     }
 
     override fun onDestroy() {
+        TucanaLogger.info("LIFECYCLE", "MainActivity onDestroy")
         if (::controller.isInitialized) {
             controller.shutdown()
         }

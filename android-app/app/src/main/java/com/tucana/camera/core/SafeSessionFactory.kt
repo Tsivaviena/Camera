@@ -15,26 +15,28 @@ import java.util.concurrent.Executor
  * immediately use SESSION_TYPE_NORMAL (0) with zero lag or crash loop.
  */
 class SafeSessionFactory(context: Context) {
-    private val prefs = context.getSharedPreferences("tucana_hal_probe", Context.MODE_PRIVATE)
-    private val rejected = mutableSetOf<Int>()
-    private val accepted = mutableSetOf<Int>()
+    private val prefs = context.getSharedPreferences("tucana_hal_probe_v2", Context.MODE_PRIVATE)
+    private val rejectedPairs = mutableSetOf<String>()
+    private val acceptedPairs = mutableSetOf<String>()
     val logs = CopyOnWriteArrayList<SessionAttemptLog>()
 
     init {
-        prefs.getStringSet("rejected_sessions", emptySet())
-            ?.mapNotNull { it.toIntOrNull() }
-            ?.let { rejected.addAll(it) }
-        prefs.getStringSet("accepted_sessions", emptySet())
-            ?.mapNotNull { it.toIntOrNull() }
-            ?.let { accepted.addAll(it) }
+        prefs.getStringSet("rejected_session_pairs", emptySet())
+            ?.let { rejectedPairs.addAll(it) }
+        prefs.getStringSet("accepted_session_pairs", emptySet())
+            ?.let { acceptedPairs.addAll(it) }
     }
 
-    fun getRejected(): Set<Int> = rejected.toSet()
-    fun getAccepted(): Set<Int> = accepted.toSet()
+    private fun pairKey(cameraId: String, sessionType: Int): String = "$cameraId:$sessionType"
+
+    fun getRejected(): Set<Int> = rejectedPairs.mapNotNull { it.substringAfter(':', "").toIntOrNull() }.toSet()
+    fun getAccepted(): Set<Int> = acceptedPairs.mapNotNull { it.substringAfter(':', "").toIntOrNull() }.toSet()
+    fun getRejectedPairs(): Set<String> = rejectedPairs.toSet()
+    fun getAcceptedPairs(): Set<String> = acceptedPairs.toSet()
 
     fun resetCache() {
-        rejected.clear()
-        accepted.clear()
+        rejectedPairs.clear()
+        acceptedPairs.clear()
         prefs.edit().clear().apply()
     }
 
@@ -53,8 +55,9 @@ class SafeSessionFactory(context: Context) {
             return
         }
 
+        val key = pairKey(device.id, preferredSessionType)
         val tryProprietary = preferredSessionType != SessionTypes.NORMAL &&
-            preferredSessionType !in rejected
+            key !in rejectedPairs
 
         if (tryProprietary) {
             attemptSession(
@@ -64,13 +67,13 @@ class SafeSessionFactory(context: Context) {
                 surfaces = validSurfaces,
                 executor = executor,
                 onSuccess = { session ->
-                    accepted.add(preferredSessionType)
+                    acceptedPairs.add(key)
                     persist()
                     recordLog(modeName, device.id, preferredSessionType, preferredSessionType, "HAL_OK", "Accepté par la HAL")
                     onConfigured(session, preferredSessionType)
                 },
                 onError = { reason ->
-                    rejected.add(preferredSessionType)
+                    rejectedPairs.add(key)
                     persist()
                     recordLog(modeName, device.id, preferredSessionType, SessionTypes.NORMAL, "FALLBACK", reason)
                     val isFatalDisconnect = reason.contains("Broken pipe", ignoreCase = true) ||
@@ -105,13 +108,14 @@ class SafeSessionFactory(context: Context) {
             surfaces = surfaces,
             executor = executor,
             onSuccess = { session ->
-                accepted.add(SessionTypes.NORMAL)
+                acceptedPairs.add(pairKey(device.id, SessionTypes.NORMAL))
+                persist()
                 recordLog(modeName, device.id, requestedType, SessionTypes.NORMAL, "PUBLIC_OK", "Session normale active")
                 onConfigured(session, SessionTypes.NORMAL)
             },
             onError = { reason ->
                 recordLog(modeName, device.id, requestedType, SessionTypes.NORMAL, "ERROR", reason)
-                onFailed("Échec session Camera2: $reason")
+                onFailed("Échec session Camera2 (ID ${device.id}): $reason")
             }
         )
     }
@@ -126,6 +130,7 @@ class SafeSessionFactory(context: Context) {
         onError: (String) -> Unit
     ) {
         var settled = false
+        val startedMs = System.currentTimeMillis()
         try {
             val outputs = surfaces.map { OutputConfiguration(it) }
             val cfg = SessionConfiguration(
@@ -136,6 +141,8 @@ class SafeSessionFactory(context: Context) {
                     override fun onConfigured(session: CameraCaptureSession) {
                         if (!settled) {
                             settled = true
+                            val elapsed = System.currentTimeMillis() - startedMs
+                            TucanaLogger.info("SESSION", "Configured ID ${device.id} type=$sessionType ($modeName)", "${elapsed}ms · surfaces=${surfaces.size}")
                             onSuccess(session)
                         }
                     }
@@ -143,6 +150,8 @@ class SafeSessionFactory(context: Context) {
                     override fun onConfigureFailed(session: CameraCaptureSession) {
                         if (!settled) {
                             settled = true
+                            val elapsed = System.currentTimeMillis() - startedMs
+                            TucanaLogger.warn("SESSION", "ConfigureFailed ID ${device.id} type=$sessionType ($modeName)", "${elapsed}ms · surfaces=${surfaces.size}")
                             onError("onConfigureFailed (sessionType=$sessionType, mode=$modeName)")
                         }
                     }
@@ -152,6 +161,7 @@ class SafeSessionFactory(context: Context) {
         } catch (t: Throwable) {
             if (!settled) {
                 settled = true
+                TucanaLogger.error("SESSION", "Exception ID ${device.id} type=$sessionType ($modeName)", "", t)
                 onError("${t.javaClass.simpleName}: ${t.message ?: "refusé"}")
             }
         }
@@ -166,15 +176,21 @@ class SafeSessionFactory(context: Context) {
         detail: String
     ) {
         logs.add(0, SessionAttemptLog(mode, cameraId, requested, actual, status, detail))
-        while (logs.size > 40) {
+        while (logs.size > 60) {
             logs.removeAt(logs.lastIndex)
         }
+        val lvl = when (status) {
+            "ERROR" -> "ERROR"
+            "FALLBACK" -> "WARN"
+            else -> "INFO"
+        }
+        TucanaLogger.log(lvl, "SESSION", "[$status] $mode ID=$cameraId req=$requested -> $actual", detail)
     }
 
     private fun persist() {
         prefs.edit()
-            .putStringSet("rejected_sessions", rejected.map { it.toString() }.toSet())
-            .putStringSet("accepted_sessions", accepted.map { it.toString() }.toSet())
+            .putStringSet("rejected_session_pairs", rejectedPairs.toSet())
+            .putStringSet("accepted_session_pairs", acceptedPairs.toSet())
             .apply()
     }
 }

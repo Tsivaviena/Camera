@@ -142,7 +142,21 @@ data class CamDeviceInfo(
     val xiaomiMaxJpegSize: Size?,
     val dfovDeg: Float,
     val equiv35mm: Float,
-    val listedInIdList: Boolean = true
+    val listedInIdList: Boolean = true,
+    val sensorOrientation: Int = 90,
+    val hardwareLevel: String = "UNKNOWN",
+    val aeCompRange: Range<Int>? = null,
+    val aeCompStep: Float = 0f,
+    val vendorRoleIds: List<Int> = emptyList(),
+    val rawSizesSummary: List<String> = emptyList(),
+    val videoSizesSummary: List<String> = emptyList(),
+    val previewSizesSummary: List<String> = emptyList(),
+    val xiaomiSrMaxJpegSize: Size? = null,
+    val availableVideoStabModes: List<Int> = emptyList(),
+    val availableControlModes: List<Int> = emptyList(),
+    val availableEdgeModes: List<Int> = emptyList(),
+    val availableNoiseReductionModes: List<Int> = emptyList(),
+    val maxOutputStreamsRawProcStall: String = ""
 ) {
     val isStandalone: Boolean
         get() = logicalCameraType == 0
@@ -189,6 +203,24 @@ data class SessionAttemptLog(
     val timestampMs: Long = System.currentTimeMillis()
 )
 
+data class DiagLogEntry(
+    val timestampMs: Long,
+    val level: String,
+    val category: String,
+    val message: String,
+    val detail: String = ""
+)
+
+data class VendorTagDiag(
+    val kind: String,
+    val name: String,
+    val okCount: Int,
+    val missCount: Int,
+    val failCount: Int,
+    val lastValue: String = "",
+    val lastError: String = ""
+)
+
 data class ProbeReport(
     val deviceModel: String,
     val androidVersion: String,
@@ -202,7 +234,15 @@ data class ProbeReport(
     val cameras: List<CamDeviceInfo>,
     val rejectedSessionTypes: Set<Int>,
     val acceptedSessionTypes: Set<Int>,
+    val rejectedSessionPairs: Set<String> = emptySet(),
+    val acceptedSessionPairs: Set<String> = emptySet(),
     val recentLogs: List<SessionAttemptLog>,
+    val failedLogicalCameraIds: List<String> = emptyList(),
+    val vendorTagStats: List<VendorTagDiag> = emptyList(),
+    val diagEvents: List<DiagLogEntry> = emptyList(),
+    val runtimeSnapshot: Map<String, Any?> = emptyMap(),
+    val lastCrash: String? = null,
+    val vendorTagReflectionError: String = "",
     val generatedAtMs: Long = System.currentTimeMillis()
 )
 
@@ -246,5 +286,6 @@ data class CameraUiState(
     val activeSensorIsoMax: Int = 3200,
     val activeSensorExposureMinNs: Long = 100_000L,
     val activeSensorExposureMaxNs: Long = 32_000_000_000L,
-    val activeSensorMinFocusDistance: Float = 10.0f
+    val activeSensorMinFocusDistance: Float = 10.0f,
+    val previewAspectRatio: Float = 3f / 4f
 )

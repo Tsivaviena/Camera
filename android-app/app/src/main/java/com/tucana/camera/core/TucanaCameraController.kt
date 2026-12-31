@@ -1,8 +1,10 @@
 package com.tucana.camera.core
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ContentValues
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.ImageFormat
 import android.graphics.Rect
@@ -11,6 +13,7 @@ import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraDevice
 import android.hardware.camera2.CameraManager
+import android.hardware.camera2.CaptureFailure
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.CaptureResult
 import android.hardware.camera2.DngCreator
@@ -25,6 +28,7 @@ import android.provider.MediaStore
 import android.util.Size
 import android.view.Surface
 import android.view.TextureView
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -37,6 +41,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -64,15 +69,28 @@ class TucanaCameraController(private val context: Context) {
     private var previewTextureView: TextureView? = null
     private var previewSurface: Surface? = null
 
+    @Volatile
     private var lastRawCaptureResult: TotalCaptureResult? = null
+    private val rawResultsByTimestamp = ConcurrentHashMap<Long, TotalCaptureResult>()
+    private val bracketLock = Any()
     private var pendingBracketFrames = mutableListOf<Bitmap>()
     private var expectedBracketCount = 0
     private var bracketIsNight = false
     private var activeSessionType = SessionTypes.NORMAL
     private var lastSampleMs = 0L
+    @Volatile
+    private var lastCaptureStartedMs = 0L
+    @Volatile
+    private var lastAutoIso = 200
+    @Volatile
+    private var lastAutoExposureNs = 8_333_333L
     private var zoomSwitchJob: Job? = null
     private var recordingTimerJob: Job? = null
+    private var captureWatchdogJob: Job? = null
     private val openingLock = AtomicBoolean(false)
+    @Volatile
+    private var pendingOpenRequest: Pair<String, Int>? = null
+    private val failedLogicalCameraIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     fun startThread() {
         if (backgroundThread != null) return
@@ -101,6 +119,7 @@ class TucanaCameraController(private val context: Context) {
 
     fun attachTextureView(view: TextureView) {
         previewTextureView = view
+        view.setTransform(null)
         if (view.isAvailable) {
             openCameraForCurrentState()
         } else {
@@ -109,7 +128,11 @@ class TucanaCameraController(private val context: Context) {
                     openCameraForCurrentState()
                 }
                 override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) = Unit
-                override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean = true
+                override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
+                    TucanaLogger.info("LIFECYCLE", "SurfaceTexture destroyed — closing camera")
+                    closeSessionAndDevice()
+                    return true
+                }
                 override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
                     val now = System.currentTimeMillis()
                     if (now - lastSampleMs > 450L) {
@@ -182,7 +205,10 @@ class TucanaCameraController(private val context: Context) {
             return
         }
 
-        val satPossible = st.hasHalSat && (st.mode == CameraMode.PHOTO || st.mode == CameraMode.AI_CAM || st.mode == CameraMode.VIDEO)
+        val satCameraId = if (st.mode == CameraMode.VIDEO) "8" else "6"
+        val satPossible = st.hasHalSat &&
+            satCameraId !in failedLogicalCameraIds &&
+            (st.mode == CameraMode.PHOTO || st.mode == CameraMode.AI_CAM || st.mode == CameraMode.VIDEO)
         val resolution = TucanaInventory.resolveZoom(
             requestedRatio = newRatio,
             devices = devices,
@@ -205,7 +231,10 @@ class TucanaCameraController(private val context: Context) {
             zoomSwitchJob = scope.launch {
                 // Debounce lens switch to prevent rapid open/close thrashing during pinch gestures
                 delay(90L)
-                openSpecificCamera(resolution.cameraId, preferredSessionTypeForMode(st.mode))
+                openSpecificCamera(
+                    resolution.cameraId,
+                    preferredSessionTypeForMode(st.mode, resolution.cameraId)
+                )
             }
         }
     }
@@ -264,10 +293,51 @@ class TucanaCameraController(private val context: Context) {
 
     fun clearMessage() = _state.update { it.copy(lastCaptureMessage = null, errorMessage = null) }
 
-    fun getProbeReport(): ProbeReport = HalCapabilityProbe.buildReport(context, devices, sessionFactory)
+    fun getProbeReport(): ProbeReport {
+        val st = _state.value
+        val activeSnap = linkedMapOf<String, Any?>(
+            "activeMode" to st.mode.name,
+            "activeCameraId" to st.activeCameraId,
+            "activeSessionType" to activeSessionType,
+            "zoomRatio" to st.zoomRatio,
+            "usingSatZoom" to st.usingSatZoom,
+            "hdrMode" to st.hdrMode.name,
+            "flashMode" to st.flashMode.name,
+            "eisEnabled" to st.eisEnabled,
+            "video4k" to st.video4k,
+            "watermarkEnabled" to st.watermarkEnabled,
+            "isCapturing" to st.isCapturing,
+            "isRecording" to st.isRecording,
+            "hasHalSat" to st.hasHalSat,
+            "hasHalBokeh" to st.hasHalBokeh,
+            "hasHalQcfa" to st.hasHalQcfa,
+            "previewAspectRatio" to st.previewAspectRatio,
+            "lastAutoIso" to lastAutoIso,
+            "lastAutoExposureNs" to lastAutoExposureNs
+        )
+        return HalCapabilityProbe.buildReport(
+            context = context,
+            devices = devices,
+            sessionFactory = sessionFactory,
+            failedLogicalCameraIds = failedLogicalCameraIds.toList(),
+            activeSnapshot = activeSnap
+        )
+    }
 
     fun resetHalProbeCache() {
+        failedLogicalCameraIds.clear()
+        VendorTagBridge.resetDiagnostics()
         sessionFactory.resetCache()
+        TucanaLogger.info("HAL", "Reset HAL probe cache and failed logical camera list")
+        val hasSat = devices.any { it.roleId == TucanaRoles.PHOTO_SAT || it.id == "6" }
+        val hasBokeh = devices.any { it.roleId == TucanaRoles.BOKEH || it.id == "7" }
+        _state.update {
+            it.copy(
+                hasHalSat = hasSat && VendorTagBridge.isReflectionAvailable,
+                hasHalBokeh = hasBokeh && VendorTagBridge.isReflectionAvailable,
+                maxZoomRatio = if (hasSat && VendorTagBridge.isReflectionAvailable) 50f else 10f
+            )
+        }
         openCameraForCurrentState()
     }
 
@@ -275,16 +345,21 @@ class TucanaCameraController(private val context: Context) {
         if (_state.value.isFrontCamera) {
             return if (mode == CameraMode.ULTRA_108MP) SessionTypes.ULTRA_PIXEL_SELF else SessionTypes.MIUI_FRONT
         }
+        val isLogicalSat = targetCameraId == "6" || targetCameraId == "8" || targetCameraId == "10" || targetCameraId == "11"
         return when (mode) {
-            CameraMode.VIDEO -> if (_state.value.eisEnabled) SessionTypes.VIDEO_SUPEREIS else SessionTypes.VIDEO
+            CameraMode.VIDEO -> {
+                if (_state.value.eisEnabled && targetCameraId == "8") SessionTypes.VIDEO_SUPEREIS
+                else SessionTypes.VIDEO
+            }
             CameraMode.PORTRAIT -> {
                 // Only send ALGO_UP_DUAL_BOKEH on actual logical bokeh devices (7 or 9);
                 // sending 36864 on camera 0 causes Broken pipe (-32) on Tucana CamX HAL.
                 if (targetCameraId == "7" || targetCameraId == "9") SessionTypes.ALGO_UP_DUAL_BOKEH
                 else SessionTypes.MIUI_BACK
             }
-            CameraMode.AI_CAM -> {
-                if (targetCameraId == "6" || targetCameraId == "10") SessionTypes.ALGO_UP_SAT
+            CameraMode.PHOTO, CameraMode.AI_CAM -> {
+                // Logical SAT devices expect ALGO_UP_SAT (36866), not single-cam MIUI_BACK (32769).
+                if (isLogicalSat) SessionTypes.ALGO_UP_SAT
                 else SessionTypes.MIUI_BACK
             }
             else -> mode.preferredSessionType
@@ -300,11 +375,19 @@ class TucanaCameraController(private val context: Context) {
         }
         if (st.mode == CameraMode.PORTRAIT) {
             if (st.hasHalBokeh) {
-                devices.firstOrNull { it.roleId == TucanaRoles.BOKEH || it.id == "7" }?.let { return it.id }
+                val bokehDev = devices.firstOrNull {
+                    (it.roleId == TucanaRoles.BOKEH || it.id == "7") && it.id !in failedLogicalCameraIds
+                }
+                if (bokehDev != null) return bokehDev.id
             }
-            return devices.firstOrNull { it.lensKind == LensKind.TELE_2X && it.isStandalone }?.id ?: "0"
+            return devices.firstOrNull { it.lensKind == LensKind.TELE_2X && it.isStandalone }?.id
+                ?: devices.firstOrNull { it.lensKind == LensKind.MAIN && it.isStandalone }?.id
+                ?: "0"
         }
-        val satPossible = st.hasHalSat && (st.mode == CameraMode.PHOTO || st.mode == CameraMode.AI_CAM || st.mode == CameraMode.VIDEO)
+        val satCameraId = if (st.mode == CameraMode.VIDEO) "8" else "6"
+        val satPossible = st.hasHalSat &&
+            satCameraId !in failedLogicalCameraIds &&
+            (st.mode == CameraMode.PHOTO || st.mode == CameraMode.AI_CAM || st.mode == CameraMode.VIDEO)
         return TucanaInventory.resolveZoom(
             requestedRatio = st.zoomRatio,
             devices = devices,
@@ -325,9 +408,15 @@ class TucanaCameraController(private val context: Context) {
     private fun openSpecificCamera(cameraId: String, preferredSessionType: Int) {
         val textureView = previewTextureView ?: return
         if (!textureView.isAvailable) return
-        if (openingLock.getAndSet(true)) return
+        if (openingLock.getAndSet(true)) {
+            // Queue latest request instead of silently dropping rapid mode/lens switches
+            pendingOpenRequest = cameraId to preferredSessionType
+            TucanaLogger.info("CAMERA", "Queued open request while busy", "id=$cameraId req=$preferredSessionType")
+            return
+        }
 
         closeSessionAndDevice()
+        TucanaLogger.info("CAMERA", "Opening ID $cameraId", "mode=${_state.value.mode.name} req=$preferredSessionType")
 
         val devInfo = devices.firstOrNull { it.id == cameraId }
         val supportsAf = devInfo?.availableAfModes?.any { it != 0 } ?: true
@@ -355,34 +444,54 @@ class TucanaCameraController(private val context: Context) {
             )
         }
 
+        fun drainPendingOpen() {
+            val next = pendingOpenRequest
+            pendingOpenRequest = null
+            if (next != null) {
+                scope.launch { openSpecificCamera(next.first, next.second) }
+            }
+        }
+
         try {
             cameraManager.openCamera(
                 cameraId,
                 object : CameraDevice.StateCallback() {
                     override fun onOpened(device: CameraDevice) {
                         openingLock.set(false)
+                        if (pendingOpenRequest != null) {
+                            device.close()
+                            drainPendingOpen()
+                            return
+                        }
                         cameraDevice = device
+                        TucanaLogger.info("CAMERA", "Opened ID ${device.id}")
                         createPreviewSession(device, preferredSessionType)
                     }
 
                     override fun onDisconnected(device: CameraDevice) {
                         openingLock.set(false)
+                        TucanaLogger.warn("CAMERA", "Disconnected ID ${device.id}")
                         device.close()
                         if (cameraDevice === device) cameraDevice = null
+                        drainPendingOpen()
                     }
 
                     override fun onError(device: CameraDevice, error: Int) {
                         openingLock.set(false)
+                        TucanaLogger.error("CAMERA", "CameraDevice.onError ID ${device.id}", "code=$error")
                         device.close()
                         if (cameraDevice === device) cameraDevice = null
                         _state.update { it.copy(errorMessage = "Erreur Camera2 (#$error) sur ID $cameraId") }
+                        drainPendingOpen()
                     }
                 },
                 backgroundHandler
             )
         } catch (t: Throwable) {
             openingLock.set(false)
+            TucanaLogger.error("CAMERA", "openCamera threw for ID $cameraId", "", t)
             _state.update { it.copy(errorMessage = "Ouverture impossible: ${t.message}") }
+            drainPendingOpen()
         }
     }
 
@@ -393,7 +502,11 @@ class TucanaCameraController(private val context: Context) {
     ) {
         val texture = previewTextureView?.surfaceTexture ?: return
         val devInfo = devices.firstOrNull { it.id == device.id }
-        val previewSize = choosePreviewSize(devInfo)
+        val isVideo = _state.value.mode == CameraMode.VIDEO
+        val previewSize = choosePreviewSize(devInfo, isVideo = isVideo)
+        // Camera sensor outputs landscape buffer (e.g. 1440x1080 or 1920x1080) rotated 90° in portrait
+        val portraitAspect = (previewSize.height.toFloat() / previewSize.width.toFloat()).coerceIn(0.45f, 1.0f)
+        _state.update { it.copy(previewAspectRatio = portraitAspect) }
         texture.setDefaultBufferSize(previewSize.width, previewSize.height)
         previewSurface?.release()
         previewSurface = Surface(texture)
@@ -409,41 +522,59 @@ class TucanaCameraController(private val context: Context) {
         jpegReader?.close()
         jpegReader = runCatching {
             ImageReader.newInstance(jpegSize.width, jpegSize.height, ImageFormat.JPEG, 4)
+        }.onFailure { t ->
+            TucanaLogger.warn("IMAGE", "jpegReader extended size failed, falling back", "${jpegSize.width}x${jpegSize.height}: ${t.message}")
         }.getOrElse {
             ImageReader.newInstance(fallbackJpeg.width, fallbackJpeg.height, ImageFormat.JPEG, 4)
         }.apply {
             setOnImageAvailableListener({ reader ->
-                val image = reader.acquireNextImage() ?: return@setOnImageAvailableListener
+                val image = runCatching { reader.acquireNextImage() }.getOrNull() ?: return@setOnImageAvailableListener
                 try {
+                    if (image.planes.isEmpty()) return@setOnImageAvailableListener
                     val buf = image.planes[0].buffer
                     val bytes = ByteArray(buf.remaining())
                     buf.get(bytes)
-                    handleCapturedJpeg(bytes)
+                    val w = image.width
+                    val h = image.height
+                    handleCapturedJpeg(bytes, w, h)
+                } catch (t: Throwable) {
+                    TucanaLogger.error("CAPTURE", "JPEG callback failed", "", t)
+                    finishCaptureWithError("Erreur lecture JPEG: ${t.message}")
                 } finally {
-                    image.close()
+                    runCatching { image.close() }
                 }
             }, backgroundHandler)
         }
 
-        val surfaces = mutableListOf(previewSurface!!, jpegReader!!.surface)
+        val pSurface = previewSurface ?: return
+        val jSurface = jpegReader?.surface ?: return
+        val surfaces = mutableListOf(pSurface, jSurface)
         if (_state.value.mode == CameraMode.PRO && devInfo?.supportsRaw == true && _state.value.proParams.captureRaw) {
-            val rawSize = devInfo.pixelArraySize
-            rawReader?.close()
+            val rawSize = chooseRawSize(devInfo) ?: devInfo.pixelArraySize
+            runCatching { rawReader?.close() }
+            rawReader = null
             runCatching {
                 ImageReader.newInstance(rawSize.width, rawSize.height, ImageFormat.RAW_SENSOR, 2).apply {
                     setOnImageAvailableListener({ reader ->
-                        val image = reader.acquireNextImage() ?: return@setOnImageAvailableListener
+                        val image = runCatching { reader.acquireNextImage() }.getOrNull() ?: return@setOnImageAvailableListener
                         try {
                             saveRawDng(device.id, image)
+                        } catch (t: Throwable) {
+                            TucanaLogger.error("RAW", "RAW callback failed", "id=${device.id}", t)
                         } finally {
-                            image.close()
+                            runCatching { image.close() }
                         }
                     }, backgroundHandler)
                 }
+            }.onFailure { t ->
+                TucanaLogger.error("RAW", "Failed to create RAW ImageReader", "${rawSize.width}x${rawSize.height}", t)
             }.getOrNull()?.let { reader ->
                 rawReader = reader
                 surfaces.add(reader.surface)
             }
+        } else {
+            runCatching { rawReader?.close() }
+            rawReader = null
         }
 
         sessionFactory.createSessionSafe(
@@ -472,6 +603,42 @@ class TucanaCameraController(private val context: Context) {
                     createPreviewSession(device, preferredSessionType, forceStandardJpeg = true)
                     return@createSessionSafe
                 }
+
+                // If a logical multi-camera device (6 PHOTO_SAT, 7 BOKEH, 8 VIDEO_SAT, etc.) fails
+                // even on NORMAL session, fall back automatically to the matching standalone physical lens!
+                if (devInfo != null && !devInfo.isStandalone) {
+                    failedLogicalCameraIds.add(devInfo.id)
+                    val st = _state.value
+                    val fallbackZoom = TucanaInventory.resolveZoom(
+                        requestedRatio = st.zoomRatio.coerceAtMost(TucanaInventory.ZOOM_PUBLIC_MAX),
+                        devices = devices,
+                        preferSat = false,
+                        satAvailable = false,
+                        isVideo = st.mode == CameraMode.VIDEO
+                    )
+                    val fallbackId = if (st.mode == CameraMode.PORTRAIT) {
+                        devices.firstOrNull { it.lensKind == LensKind.TELE_2X && it.isStandalone }?.id ?: "0"
+                    } else {
+                        fallbackZoom.cameraId
+                    }
+                    val noSatLeft = "6" in failedLogicalCameraIds && "8" in failedLogicalCameraIds
+                    _state.update {
+                        it.copy(
+                            usingSatZoom = false,
+                            hasHalSat = if (noSatLeft) false else it.hasHalSat,
+                            maxZoomRatio = if (noSatLeft) 10f else it.maxZoomRatio,
+                            zoomRatio = it.zoomRatio.coerceAtMost(10f),
+                            errorMessage = null,
+                            lastCaptureMessage = "Repli auto → capteur physique ID $fallbackId (ID ${devInfo.id} refusé)"
+                        )
+                    }
+                    scope.launch {
+                        delay(120L)
+                        openSpecificCamera(fallbackId, preferredSessionTypeForMode(st.mode, fallbackId))
+                    }
+                    return@createSessionSafe
+                }
+
                 _state.update { it.copy(errorMessage = reason) }
                 if (preferredSessionType != SessionTypes.NORMAL &&
                     (reason.contains("Broken pipe", ignoreCase = true) || reason.contains("CAMERA_DISCONNECTED", ignoreCase = true))
@@ -598,13 +765,15 @@ class TucanaCameraController(private val context: Context) {
             b.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
             if (!p.autoIso || !p.autoShutter) {
                 b.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF)
-                val isoClamped = devInfo?.isoRange?.let { p.iso.coerceIn(it.lower, it.upper) } ?: p.iso
-                val expClamped = devInfo?.exposureRangeNs?.let { p.shutterNs.coerceIn(it.lower, it.upper) } ?: p.shutterNs
+                val targetIso = if (p.autoIso) lastAutoIso else p.iso
+                val targetExp = if (p.autoShutter) lastAutoExposureNs else p.shutterNs
+                val isoClamped = devInfo?.isoRange?.let { targetIso.coerceIn(it.lower, it.upper) } ?: targetIso
+                val expClamped = devInfo?.exposureRangeNs?.let { targetExp.coerceIn(it.lower, it.upper) } ?: targetExp
                 b.set(CaptureRequest.SENSOR_SENSITIVITY, isoClamped)
                 b.set(CaptureRequest.SENSOR_EXPOSURE_TIME, expClamped)
             } else {
                 b.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
-                b.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, p.evStep)
+                b.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, clampEv(devInfo, p.evStep))
             }
             val canManualFocus = (devInfo?.minFocusDistance ?: 0f) > 0f &&
                 (devInfo?.availableAfModes?.any { it != 0 } ?: true)
@@ -722,19 +891,54 @@ class TucanaCameraController(private val context: Context) {
         }
     }
 
+    private fun clampEv(info: CamDeviceInfo?, ev: Int): Int {
+        val r = info?.aeCompRange ?: return ev.coerceIn(-4, 4)
+        return ev.coerceIn(r.lower, r.upper)
+    }
+
+    private fun finishCaptureWithError(msg: String) {
+        captureWatchdogJob?.cancel()
+        synchronized(bracketLock) {
+            pendingBracketFrames.forEach { runCatching { it.recycle() } }
+            pendingBracketFrames.clear()
+            expectedBracketCount = 0
+        }
+        _state.update {
+            it.copy(isCapturing = false, screenLightActive = false, errorMessage = msg)
+        }
+    }
+
     fun capturePhoto() {
         val device = cameraDevice ?: return
         val session = captureSession ?: return
         val jpegSurface = jpegReader?.surface ?: return
+        val devInfo = devices.firstOrNull { it.id == device.id }
         val st = _state.value
         if (st.isCapturing) return
 
         scope.launch {
-            _state.update { it.copy(isCapturing = true, lastCaptureMessage = null) }
+            lastCaptureStartedMs = System.currentTimeMillis()
+            _state.update { it.copy(isCapturing = true, lastCaptureMessage = null, errorMessage = null) }
+            val timeoutMs = if (st.mode == CameraMode.ULTRA_108MP || st.mode == CameraMode.NIGHT) 30_000L else 15_000L
+            captureWatchdogJob?.cancel()
+            captureWatchdogJob = scope.launch {
+                delay(timeoutMs)
+                if (_state.value.isCapturing) {
+                    TucanaLogger.error("CAPTURE", "Capture watchdog timeout (${timeoutMs}ms)", "mode=${st.mode.name} id=${device.id} session=$activeSessionType")
+                    finishCaptureWithError("Capture expirée (HAL trop lente ou trame perdue)")
+                }
+            }
+
             // Front camera screen-light fallback when flash ON
             if (st.isFrontCamera && st.flashMode == FlashMode.ON) {
                 _state.update { it.copy(screenLightActive = true) }
                 delay(280L)
+            }
+
+            if (cameraDevice !== device || captureSession !== session) {
+                TucanaLogger.warn("CAPTURE", "Camera/session changed before capture dispatch")
+                finishCaptureWithError("Caméra modifiée pendant la capture")
+                return@launch
             }
 
             try {
@@ -742,10 +946,14 @@ class TucanaCameraController(private val context: Context) {
                     (st.mode == CameraMode.NIGHT || (st.hdrMode == HdrMode.ON && st.mode != CameraMode.PRO))
 
                 if (useSoftwareBracket) {
-                    val evOffsets = if (st.mode == CameraMode.NIGHT) listOf(0, 2, 4) else listOf(-4, 0, 4)
-                    pendingBracketFrames.clear()
-                    expectedBracketCount = evOffsets.size
-                    bracketIsNight = st.mode == CameraMode.NIGHT
+                    val rawOffsets = if (st.mode == CameraMode.NIGHT) listOf(0, 2, 4) else listOf(-4, 0, 4)
+                    val evOffsets = rawOffsets.map { clampEv(devInfo, it) }
+                    synchronized(bracketLock) {
+                        pendingBracketFrames.forEach { runCatching { it.recycle() } }
+                        pendingBracketFrames.clear()
+                        expectedBracketCount = evOffsets.size
+                        bracketIsNight = st.mode == CameraMode.NIGHT
+                    }
                     val requests = evOffsets.map { ev ->
                         device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
                             addTarget(jpegSurface)
@@ -753,91 +961,143 @@ class TucanaCameraController(private val context: Context) {
                             set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, ev)
                         }.build()
                     }
+                    TucanaLogger.info("CAPTURE", "Starting burst capture", "mode=${st.mode.name} id=${device.id} ev=$evOffsets")
                     session.captureBurst(requests, captureCallback, backgroundHandler)
                 } else {
-                    expectedBracketCount = 0
+                    synchronized(bracketLock) { expectedBracketCount = 0 }
                     val b = device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
                         addTarget(jpegSurface)
-                        val activeSupportsRaw = devices.firstOrNull { it.id == device.id }?.supportsRaw == true
+                        val activeSupportsRaw = devInfo?.supportsRaw == true
                         if (st.mode == CameraMode.PRO && st.proParams.captureRaw && activeSupportsRaw) {
                             rawReader?.surface?.let { addTarget(it) }
                         }
                         applyAllSettingsToBuilder(this, forCapture = true)
                     }
+                    TucanaLogger.info("CAPTURE", "Starting still capture", "mode=${st.mode.name} id=${device.id} session=$activeSessionType raw=${st.mode == CameraMode.PRO && st.proParams.captureRaw}")
                     session.capture(b.build(), captureCallback, backgroundHandler)
                 }
             } catch (t: Throwable) {
-                _state.update {
-                    it.copy(
-                        isCapturing = false,
-                        screenLightActive = false,
-                        errorMessage = "Capture échouée: ${t.message}"
-                    )
-                }
+                TucanaLogger.error("CAPTURE", "session.capture threw", "mode=${st.mode.name} id=${device.id}", t)
+                finishCaptureWithError("Capture échouée: ${t.message}")
             }
         }
     }
 
-    private fun handleCapturedJpeg(bytes: ByteArray) {
+    private fun handleCapturedJpeg(bytes: ByteArray, imgW: Int, imgH: Int) {
         val st = _state.value
+        val elapsedMs = if (lastCaptureStartedMs > 0L) System.currentTimeMillis() - lastCaptureStartedMs else -1L
+        val isBracket = synchronized(bracketLock) { expectedBracketCount > 0 }
+        val needsSoftwareBokeh = st.mode == CameraMode.PORTRAIT && activeSessionType == SessionTypes.NORMAL
+        val needsFilter = st.mode == CameraMode.FILTERS || st.activeFilter != FilterPreset.NATURAL
+        val needsAiAdjust = st.mode == CameraMode.AI_CAM && st.aiScene != null && st.aiScene.source == "App"
+        val isUltraRes = imgW.toLong() * imgH.toLong() > 40_000_000L
+
+        // Fast OOM-safe path: save raw HAL JPEG directly (preserves full 108 MP, EXIF & 0 MB Bitmap decode!)
+        if (!isBracket && !needsSoftwareBokeh && !needsFilter && !needsAiAdjust && (!st.watermarkEnabled || isUltraRes)) {
+            captureWatchdogJob?.cancel()
+            val savedName = saveJpegToMediaStore(bytes, st.mode.name)
+            val note = if (isUltraRes && st.watermarkEnabled) " (filigrane ignoré en 108 MP)" else ""
+            TucanaLogger.info(
+                "CAPTURE",
+                "Direct JPEG saved: ${imgW}x${imgH} (${bytes.size / 1024} KB)",
+                "mode=${st.mode.name} session=$activeSessionType ${elapsedMs}ms file=$savedName"
+            )
+            _state.update {
+                it.copy(
+                    isCapturing = false,
+                    screenLightActive = false,
+                    lastCaptureMessage = if (savedName != null) {
+                        "Enregistré · ${st.mode.label} · ${imgW}×${imgH}$note"
+                    } else {
+                        "Erreur d'écriture MediaStore"
+                    }
+                )
+            }
+            return
+        }
+
         val decoded = ImageProcessingEngine.decodeAndOrient(
             bytes,
-            mirrorHorizontal = st.isFrontCamera && st.mirrorFront
+            mirrorHorizontal = st.isFrontCamera && st.mirrorFront,
+            maxPixels = if (isUltraRes) 24_000_000L else 32_000_000L
         ) ?: run {
-            _state.update { it.copy(isCapturing = false, screenLightActive = false, errorMessage = "Décodage JPEG impossible") }
+            TucanaLogger.error("CAPTURE", "JPEG decode failed, attempting direct save", "${imgW}x${imgH} ${bytes.size}B")
+            val fallbackSave = saveJpegToMediaStore(bytes, st.mode.name)
+            captureWatchdogJob?.cancel()
+            _state.update {
+                it.copy(
+                    isCapturing = false,
+                    screenLightActive = false,
+                    lastCaptureMessage = if (fallbackSave != null) "Enregistré brut (${imgW}×${imgH})" else null,
+                    errorMessage = if (fallbackSave == null) "Décodage et sauvegarde JPEG impossibles" else null
+                )
+            }
             return
         }
 
-        if (expectedBracketCount > 0) {
-            pendingBracketFrames.add(decoded)
-            if (pendingBracketFrames.size < expectedBracketCount) return
-            val batch = pendingBracketFrames.toList()
-            pendingBracketFrames.clear()
-            expectedBracketCount = 0
-            val fused = ImageProcessingEngine.fuseFrames(batch, liftShadows = bracketIsNight)
-            batch.forEach { if (it !== fused) it.recycle() }
-            finalizeAndSave(fused, st, if (bracketIsNight) "Nuit multi-images" else "HDR bracketing")
+        if (isBracket) {
+            val batch: List<Bitmap>?
+            val liftNight: Boolean
+            synchronized(bracketLock) {
+                pendingBracketFrames.add(decoded)
+                if (pendingBracketFrames.size < expectedBracketCount) {
+                    return
+                }
+                batch = pendingBracketFrames.toList()
+                pendingBracketFrames.clear()
+                expectedBracketCount = 0
+                liftNight = bracketIsNight
+            }
+            val fused = ImageProcessingEngine.fuseFrames(batch, liftShadows = liftNight)
+            batch.forEach { if (it !== fused) runCatching { it.recycle() } }
+            finalizeAndSave(fused, st, if (liftNight) "Nuit multi-images" else "HDR bracketing", elapsedMs)
             return
         }
 
-        finalizeAndSave(decoded, st, st.mode.label)
+        finalizeAndSave(decoded, st, st.mode.label, elapsedMs)
     }
 
-    private fun finalizeAndSave(bitmap: Bitmap, st: CameraUiState, pipelineTag: String) {
+    private fun finalizeAndSave(bitmap: Bitmap, st: CameraUiState, pipelineTag: String, elapsedMs: Long) {
+        captureWatchdogJob?.cancel()
         var current = bitmap
         if (st.mode == CameraMode.PORTRAIT && activeSessionType == SessionTypes.NORMAL) {
             val bokeh = ImageProcessingEngine.applySoftwareBokeh(current, st.portraitFNumber)
-            if (bokeh !== current) current.recycle()
+            if (bokeh !== current) runCatching { current.recycle() }
             current = bokeh
         }
         if (st.mode == CameraMode.FILTERS || st.activeFilter != FilterPreset.NATURAL) {
             val filtered = ImageProcessingEngine.applyFilter(current, st.activeFilter, st.filterIntensity)
-            if (filtered !== current) current.recycle()
+            if (filtered !== current) runCatching { current.recycle() }
             current = filtered
         }
         if (st.mode == CameraMode.AI_CAM && st.aiScene != null && st.aiScene.source == "App") {
             val aiContrast = st.aiScene.suggestedContrast
             val aiSat = st.aiScene.suggestedSaturation
-            val out = Bitmap.createBitmap(current.width, current.height, Bitmap.Config.ARGB_8888)
-            val canvas = android.graphics.Canvas(out)
-            val paint = android.graphics.Paint().apply {
-                val cm = android.graphics.ColorMatrix().apply { setSaturation(aiSat) }
-                val translate = (-0.5f * aiContrast + 0.5f) * 255f
-                cm.postConcat(
-                    android.graphics.ColorMatrix(
-                        floatArrayOf(
-                            aiContrast, 0f, 0f, 0f, translate,
-                            0f, aiContrast, 0f, 0f, translate,
-                            0f, 0f, aiContrast, 0f, translate,
-                            0f, 0f, 0f, 1f, 0f
+            val adjusted = runCatching {
+                val out = Bitmap.createBitmap(current.width, current.height, Bitmap.Config.ARGB_8888)
+                val canvas = android.graphics.Canvas(out)
+                val paint = android.graphics.Paint().apply {
+                    val cm = android.graphics.ColorMatrix().apply { setSaturation(aiSat) }
+                    val translate = (-0.5f * aiContrast + 0.5f) * 255f
+                    cm.postConcat(
+                        android.graphics.ColorMatrix(
+                            floatArrayOf(
+                                aiContrast, 0f, 0f, 0f, translate,
+                                0f, aiContrast, 0f, 0f, translate,
+                                0f, 0f, aiContrast, 0f, translate,
+                                0f, 0f, 0f, 1f, 0f
+                            )
                         )
                     )
-                )
-                colorFilter = android.graphics.ColorMatrixColorFilter(cm)
+                    colorFilter = android.graphics.ColorMatrixColorFilter(cm)
+                }
+                canvas.drawBitmap(current, 0f, 0f, paint)
+                out
+            }.getOrNull()
+            if (adjusted != null) {
+                runCatching { current.recycle() }
+                current = adjusted
             }
-            canvas.drawBitmap(current, 0f, 0f, paint)
-            current.recycle()
-            current = out
         }
 
         val info = devices.firstOrNull { it.id == st.activeCameraId }
@@ -850,14 +1110,25 @@ class TucanaCameraController(private val context: Context) {
                 info?.aperture ?: 1.69f,
                 isoText
             )
-            if (wm !== current) current.recycle()
+            if (wm !== current) runCatching { current.recycle() }
             current = wm
         }
 
-        val outBytes = ImageProcessingEngine.compressJpeg(current, quality = 95)
-        val savedName = saveJpegToMediaStore(outBytes, st.mode.name)
         val dims = "${current.width}×${current.height}"
-        current.recycle()
+        val outBytes = try {
+            ImageProcessingEngine.compressJpeg(current, quality = 95)
+        } catch (oom: OutOfMemoryError) {
+            TucanaLogger.error("OOM", "compressJpeg failed", dims, oom)
+            null
+        }
+        runCatching { current.recycle() }
+
+        val savedName = if (outBytes != null) saveJpegToMediaStore(outBytes, st.mode.name) else null
+        TucanaLogger.info(
+            "CAPTURE",
+            "Processed JPEG saved=$savedName $dims (${(outBytes?.size ?: 0) / 1024} KB)",
+            "pipeline=$pipelineTag ${elapsedMs}ms"
+        )
 
         _state.update {
             it.copy(
@@ -883,11 +1154,16 @@ class TucanaCameraController(private val context: Context) {
             val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values) ?: return null
             context.contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
             fileName
+        }.onFailure { t ->
+            TucanaLogger.error("STORAGE", "saveJpegToMediaStore failed", fileName, t)
         }.getOrNull()
     }
 
     private fun saveRawDng(cameraId: String, image: android.media.Image) {
-        val result = lastRawCaptureResult ?: return
+        val result = rawResultsByTimestamp[image.timestamp] ?: lastRawCaptureResult ?: run {
+            TucanaLogger.warn("RAW", "No matching CaptureResult for DNG", "ts=${image.timestamp}")
+            return
+        }
         val chars = runCatching { cameraManager.getCameraCharacteristics(cameraId) }.getOrNull() ?: return
         val fileName = "TUCANA_RAW_${System.currentTimeMillis()}.dng"
         val values = ContentValues().apply {
@@ -900,6 +1176,9 @@ class TucanaCameraController(private val context: Context) {
             context.contentResolver.openOutputStream(uri)?.use { out ->
                 DngCreator(chars, result).use { creator -> creator.writeImage(out, image) }
             }
+            TucanaLogger.info("RAW", "DNG saved: $fileName", "${image.width}x${image.height} id=$cameraId")
+        }.onFailure { t ->
+            TucanaLogger.error("RAW", "DngCreator write failed", "id=$cameraId ${image.width}x${image.height}", t)
         }
     }
 
@@ -921,6 +1200,14 @@ class TucanaCameraController(private val context: Context) {
             captureSession?.close()
             captureSession = null
 
+            val hasMic = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!hasMic) {
+                TucanaLogger.warn("VIDEO", "RECORD_AUDIO denied — recording video-only")
+            }
+
             val recorder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 MediaRecorder(context)
             } else {
@@ -928,7 +1215,7 @@ class TucanaCameraController(private val context: Context) {
                 MediaRecorder()
             }
             recorder.apply {
-                setAudioSource(MediaRecorder.AudioSource.MIC)
+                if (hasMic) setAudioSource(MediaRecorder.AudioSource.MIC)
                 setVideoSource(MediaRecorder.VideoSource.SURFACE)
                 setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
                 setOutputFile(tempFile.absolutePath)
@@ -936,45 +1223,68 @@ class TucanaCameraController(private val context: Context) {
                 setVideoFrameRate(30)
                 setVideoSize(videoSize.width, videoSize.height)
                 setVideoEncoder(MediaRecorder.VideoEncoder.H264)
-                setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-                setOrientationHint(if (st.isFrontCamera) 270 else 90)
+                if (hasMic) setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                setOrientationHint(if (st.isFrontCamera) 270 else (devInfo?.sensorOrientation ?: 90))
                 prepare()
             }
+            TucanaLogger.info("VIDEO", "MediaRecorder prepared", "${videoSize.width}x${videoSize.height} audio=$hasMic id=${device.id}")
             mediaRecorder = recorder
 
-            texture.setDefaultBufferSize(1920, 1080)
+            val recPreviewSize = choosePreviewSize(devInfo, isVideo = true)
+            _state.update {
+                it.copy(previewAspectRatio = (recPreviewSize.height.toFloat() / recPreviewSize.width.toFloat()).coerceIn(0.45f, 1.0f))
+            }
+            texture.setDefaultBufferSize(recPreviewSize.width, recPreviewSize.height)
             previewSurface?.release()
             previewSurface = Surface(texture)
 
-            val surfaces = listOf(previewSurface!!, recorder.surface)
+            val pSurface = previewSurface ?: run {
+                releaseRecorder()
+                return@runCatching
+            }
+            val surfaces = listOf(pSurface, recorder.surface)
             sessionFactory.createSessionSafe(
                 device = device,
                 modeName = "VIDEO_REC",
-                preferredSessionType = preferredSessionTypeForMode(CameraMode.VIDEO),
+                preferredSessionType = preferredSessionTypeForMode(CameraMode.VIDEO, device.id),
                 surfaces = surfaces,
                 executor = bgExecutor,
                 onConfigured = { session, actualType ->
-                    captureSession = session
-                    activeSessionType = actualType
-                    val b = device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD).apply {
-                        addTarget(previewSurface!!)
-                        addTarget(recorder.surface)
-                        applyAllSettingsToBuilder(this, forCapture = false)
+                    if (cameraDevice !== device || mediaRecorder !== recorder) {
+                        runCatching { session.close() }
+                        return@createSessionSafe
                     }
-                    session.setRepeatingRequest(b.build(), captureCallback, backgroundHandler)
-                    recorder.start()
-                    _state.update { it.copy(isRecording = true, recordingSeconds = 0) }
-                    recordingTimerJob?.cancel()
-                    recordingTimerJob = scope.launch {
-                        while (_state.value.isRecording) {
-                            delay(1000L)
-                            _state.update { s -> s.copy(recordingSeconds = s.recordingSeconds + 1) }
+                    runCatching {
+                        captureSession = session
+                        activeSessionType = actualType
+                        val b = device.createCaptureRequest(CameraDevice.TEMPLATE_RECORD).apply {
+                            addTarget(pSurface)
+                            addTarget(recorder.surface)
+                            applyAllSettingsToBuilder(this, forCapture = false)
                         }
+                        session.setRepeatingRequest(b.build(), captureCallback, backgroundHandler)
+                        recorder.start()
+                        _state.update { it.copy(isRecording = true, recordingSeconds = 0) }
+                        recordingTimerJob?.cancel()
+                        recordingTimerJob = scope.launch {
+                            while (_state.value.isRecording) {
+                                delay(1000L)
+                                _state.update { s -> s.copy(recordingSeconds = s.recordingSeconds + 1) }
+                            }
+                        }
+                    }.onFailure { err ->
+                        TucanaLogger.error("VIDEO", "recorder.start or repeating request failed", "id=${device.id}", err)
+                        releaseRecorder()
+                        runCatching { tempFile.delete() }
+                        _state.update { it.copy(errorMessage = "Démarrage vidéo impossible: ${err.message}", isRecording = false) }
+                        scope.launch { openCameraForCurrentState() }
                     }
                 },
                 onFailed = { err ->
+                    TucanaLogger.error("VIDEO", "Video session configure failed", err)
                     _state.update { it.copy(errorMessage = err, isRecording = false) }
                     releaseRecorder()
+                    runCatching { tempFile.delete() }
                 }
             )
         }.onFailure { err ->
@@ -983,16 +1293,19 @@ class TucanaCameraController(private val context: Context) {
         }
     }
 
-    private fun stopVideoRecording() {
+    private fun stopVideoRecording(reopenPreview: Boolean = true) {
         recordingTimerJob?.cancel()
         val file = videoOutputFile
-        runCatching {
+        val stopOk = runCatching {
             mediaRecorder?.stop()
-        }
+            true
+        }.onFailure { t ->
+            TucanaLogger.warn("VIDEO", "MediaRecorder.stop failed (too short?)", t.message ?: "")
+        }.getOrDefault(false)
         releaseRecorder()
         _state.update { it.copy(isRecording = false, recordingSeconds = 0) }
 
-        if (file != null && file.exists() && file.length() > 0L) {
+        if (stopOk && file != null && file.exists() && file.length() > 0L) {
             val fileName = "TUCANA_VID_${System.currentTimeMillis()}.mp4"
             val values = ContentValues().apply {
                 put(MediaStore.Video.Media.DISPLAY_NAME, fileName)
@@ -1005,13 +1318,18 @@ class TucanaCameraController(private val context: Context) {
                     file.inputStream().use { inp -> inp.copyTo(out) }
                 }
                 true
+            }.onFailure { t ->
+                TucanaLogger.error("STORAGE", "Video MediaStore save failed", fileName, t)
             }.getOrDefault(false)
+            TucanaLogger.info("VIDEO", "Recording saved=$saved $fileName", "${file.length() / 1024} KB")
             file.delete()
             _state.update {
                 it.copy(lastCaptureMessage = if (saved) "Vidéo enregistrée · $fileName" else "Erreur sauvegarde vidéo")
             }
+        } else if (file != null && file.exists()) {
+            file.delete()
         }
-        openCameraForCurrentState()
+        if (reopenPreview) openCameraForCurrentState()
     }
 
     private fun releaseRecorder() {
@@ -1027,6 +1345,29 @@ class TucanaCameraController(private val context: Context) {
             result: TotalCaptureResult
         ) {
             lastRawCaptureResult = result
+            result.get(CaptureResult.SENSOR_TIMESTAMP)?.let { ts ->
+                rawResultsByTimestamp[ts] = result
+                if (rawResultsByTimestamp.size > 12) {
+                    val oldest = rawResultsByTimestamp.keys.minOrNull()
+                    if (oldest != null) rawResultsByTimestamp.remove(oldest)
+                }
+            }
+            result.get(CaptureResult.SENSOR_SENSITIVITY)?.let { lastAutoIso = it }
+            result.get(CaptureResult.SENSOR_EXPOSURE_TIME)?.let { lastAutoExposureNs = it }
+
+            // Probe key vendor result tags in AI Cam or when SAT is active
+            if (_state.value.usingSatZoom) {
+                VendorTagBridge.getRes(result, VendorTagBridge.Tags.RES_SAT_MASTER_CAMERA_ID, Int::class.java)
+            }
+            if (_state.value.mode == CameraMode.ULTRA_108MP) {
+                VendorTagBridge.getRes(result, VendorTagBridge.Tags.RES_REMOSAIC_DETECTED, Boolean::class.java)
+            }
+            if (_state.value.mode == CameraMode.NIGHT) {
+                VendorTagBridge.getRes(result, VendorTagBridge.Tags.RES_SUPER_NIGHT_CHECKER, ByteArray::class.java)
+            }
+            if (_state.value.hdrMode != HdrMode.OFF) {
+                VendorTagBridge.getRes(result, VendorTagBridge.Tags.RES_HDR_DETECTED, Int::class.java)
+            }
             if (_state.value.mode == CameraMode.AI_CAM) {
                 val halScene = VendorTagBridge.getRes(result, VendorTagBridge.Tags.RES_AI_SCENE_DETECTED, Int::class.java)
                 val dirty = VendorTagBridge.getRes(result, VendorTagBridge.Tags.RES_LENS_DIRTY_DETECTED, Boolean::class.java) ?: false
@@ -1047,10 +1388,37 @@ class TucanaCameraController(private val context: Context) {
                 }
             }
         }
+
+        override fun onCaptureFailed(
+            session: CameraCaptureSession,
+            request: CaptureRequest,
+            failure: CaptureFailure
+        ) {
+            if (_state.value.isCapturing) {
+                TucanaLogger.error("CAPTURE", "onCaptureFailed", "reason=${failure.reason} frame=${failure.frameNumber} seq=${failure.sequenceId}")
+                finishCaptureWithError("Échec capture HAL (reason=${failure.reason})")
+            }
+        }
+
+        override fun onCaptureSequenceAborted(session: CameraCaptureSession, sequenceId: Int) {
+            if (_state.value.isCapturing) {
+                TucanaLogger.warn("CAPTURE", "onCaptureSequenceAborted", "seq=$sequenceId")
+                finishCaptureWithError("Séquence de capture interrompue")
+            }
+        }
     }
 
-    private fun choosePreviewSize(info: CamDeviceInfo?): Size {
-        val ratioTarget = 4f / 3f
+    private fun chooseRawSize(info: CamDeviceInfo): Size? {
+        val sizes = runCatching {
+            cameraManager.getCameraCharacteristics(info.id)
+                .get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+                ?.getOutputSizes(ImageFormat.RAW_SENSOR)
+        }.getOrNull().orEmpty()
+        return sizes.maxByOrNull { it.width.toLong() * it.height.toLong() }
+    }
+
+    private fun choosePreviewSize(info: CamDeviceInfo?, isVideo: Boolean = false): Size {
+        val ratioTarget = if (isVideo) 16f / 9f else 4f / 3f
         val sizes = info?.let {
             runCatching {
                 cameraManager.getCameraCharacteristics(it.id)
@@ -1060,9 +1428,9 @@ class TucanaCameraController(private val context: Context) {
         } ?: emptyArray()
 
         return sizes
-            .filter { it.width <= 1920 && it.height <= 1440 }
+            .filter { it.width <= 1920 && it.height <= 1440 && it.width >= 960 }
             .minByOrNull { kotlin.math.abs((it.width.toFloat() / it.height.toFloat()) - ratioTarget) }
-            ?: Size(1440, 1080)
+            ?: if (isVideo) Size(1920, 1080) else Size(1440, 1080)
     }
 
     private fun chooseVideoSize(info: CamDeviceInfo?, want4k: Boolean): Size {
@@ -1086,6 +1454,23 @@ class TucanaCameraController(private val context: Context) {
             ?: Size(1920, 1080)
     }
 
+    fun onPause() {
+        zoomSwitchJob?.cancel()
+        captureWatchdogJob?.cancel()
+        pendingOpenRequest = null
+        openingLock.set(false)
+        if (_state.value.isRecording) {
+            stopVideoRecording(reopenPreview = false)
+        }
+        synchronized(bracketLock) {
+            pendingBracketFrames.forEach { runCatching { it.recycle() } }
+            pendingBracketFrames.clear()
+            expectedBracketCount = 0
+        }
+        _state.update { it.copy(isCapturing = false, screenLightActive = false) }
+        closeSessionAndDevice()
+    }
+
     fun closeSessionAndDevice() {
         runCatching { captureSession?.close() }
         captureSession = null
@@ -1102,6 +1487,7 @@ class TucanaCameraController(private val context: Context) {
     fun shutdown() {
         zoomSwitchJob?.cancel()
         recordingTimerJob?.cancel()
+        captureWatchdogJob?.cancel()
         releaseRecorder()
         closeSessionAndDevice()
         scope.cancel()

@@ -2,8 +2,10 @@ package com.tucana.camera.core
 
 import android.graphics.ImageFormat
 import android.graphics.Rect
+import android.graphics.SurfaceTexture
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
+import android.media.MediaRecorder
 import android.util.Size
 import kotlin.math.PI
 import kotlin.math.atan
@@ -51,6 +53,11 @@ object TucanaInventory {
             attempt.getOrNull()
         }
         lastHiddenProbeErrors = hiddenErrors
+        TucanaLogger.info(
+            "INVENTORY",
+            "Scan complete: ${rawInfos.size} cameras (${listedIds.size} listed)",
+            if (hiddenErrors.isEmpty()) "hiddenErrors=0" else "hiddenErrors=${hiddenErrors.keys.joinToString()}"
+        )
         return classifyWithHeuristics(rawInfos)
     }
 
@@ -114,9 +121,41 @@ object TucanaInventory {
 
         val qcfaConfigs = VendorTagBridge.getChar(c, VendorTagBridge.Tags.QCFA_STREAM_CONFIGS, IntArray::class.java)
         val xiaomiConfigs = VendorTagBridge.getChar(c, VendorTagBridge.Tags.XIAOMI_STREAM_CONFIGS, IntArray::class.java)
+        val xiaomiSrConfigs = VendorTagBridge.getChar(c, VendorTagBridge.Tags.XIAOMI_SR_STREAM_CONFIGS, IntArray::class.java)
         val qcfaMaxJpeg = parseMaxOutputSize(qcfaConfigs, ImageFormat.JPEG)
             ?: parseMaxOutputSize(qcfaConfigs, ImageFormat.YUV_420_888)
         val xiaomiMaxJpeg = parseMaxOutputSize(xiaomiConfigs, ImageFormat.JPEG)
+        val xiaomiSrMaxJpeg = parseMaxOutputSize(xiaomiSrConfigs, ImageFormat.JPEG)
+
+        val rawSizes = runCatching { map?.getOutputSizes(ImageFormat.RAW_SENSOR) }.getOrNull().orEmpty()
+            .sortedByDescending { it.width.toLong() * it.height.toLong() }
+            .take(4).map { "${it.width}x${it.height}" }
+        val videoSizes = runCatching { map?.getOutputSizes(MediaRecorder::class.java) }.getOrNull().orEmpty()
+            .sortedByDescending { it.width.toLong() * it.height.toLong() }
+            .take(6).map { "${it.width}x${it.height}" }
+        val previewSizes = runCatching { map?.getOutputSizes(SurfaceTexture::class.java) }.getOrNull().orEmpty()
+            .filter { it.width <= 1920 }
+            .sortedByDescending { it.width.toLong() * it.height.toLong() }
+            .take(6).map { "${it.width}x${it.height}" }
+
+        val sensorOrientation = c.get(CameraCharacteristics.SENSOR_ORIENTATION) ?: 90
+        val hwLevel = when (c.get(CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL)) {
+            CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_LIMITED -> "LIMITED"
+            CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_FULL -> "FULL"
+            CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_LEGACY -> "LEGACY"
+            CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_3 -> "LEVEL_3"
+            CameraCharacteristics.INFO_SUPPORTED_HARDWARE_LEVEL_EXTERNAL -> "EXTERNAL"
+            else -> "UNKNOWN"
+        }
+        val aeCompRange = c.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE)
+        val aeCompStep = c.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_STEP)?.toFloat() ?: 0f
+        val videoStabModes = c.get(CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES)?.toList().orEmpty()
+        val controlModes = c.get(CameraCharacteristics.CONTROL_AVAILABLE_MODES)?.toList().orEmpty()
+        val edgeModes = c.get(CameraCharacteristics.EDGE_AVAILABLE_EDGE_MODES)?.toList().orEmpty()
+        val nrModes = c.get(CameraCharacteristics.NOISE_REDUCTION_AVAILABLE_NOISE_REDUCTION_MODES)?.toList().orEmpty()
+        val maxStreams = "${c.get(CameraCharacteristics.REQUEST_MAX_NUM_OUTPUT_RAW) ?: -1}/" +
+            "${c.get(CameraCharacteristics.REQUEST_MAX_NUM_OUTPUT_PROC) ?: -1}/" +
+            "${c.get(CameraCharacteristics.REQUEST_MAX_NUM_OUTPUT_PROC_STALLING) ?: -1}"
 
         val isoRange = c.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
         val expRange = c.get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE)
@@ -158,7 +197,21 @@ object TucanaInventory {
             xiaomiMaxJpegSize = xiaomiMaxJpeg,
             dfovDeg = dfovDeg,
             equiv35mm = equiv35,
-            listedInIdList = listedInIdList
+            listedInIdList = listedInIdList,
+            sensorOrientation = sensorOrientation,
+            hardwareLevel = hwLevel,
+            aeCompRange = aeCompRange,
+            aeCompStep = aeCompStep,
+            vendorRoleIds = rolesArray?.toList().orEmpty(),
+            rawSizesSummary = rawSizes,
+            videoSizesSummary = videoSizes,
+            previewSizesSummary = previewSizes,
+            xiaomiSrMaxJpegSize = xiaomiSrMaxJpeg,
+            availableVideoStabModes = videoStabModes,
+            availableControlModes = controlModes,
+            availableEdgeModes = edgeModes,
+            availableNoiseReductionModes = nrModes,
+            maxOutputStreamsRawProcStall = maxStreams
         )
     }
 

@@ -12,11 +12,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -42,8 +45,10 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,6 +69,10 @@ import com.tucana.camera.core.FlashMode
 import com.tucana.camera.core.HalCapabilityProbe
 import com.tucana.camera.core.HdrMode
 import com.tucana.camera.core.TucanaCameraController
+import com.tucana.camera.core.TucanaLogger
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 @Composable
@@ -72,16 +81,23 @@ fun CameraScreen(
     controller: TucanaCameraController
 ) {
     val context = LocalContext.current
+    val exportScope = rememberCoroutineScope()
     var showDiagnostic by remember { mutableStateOf(false) }
     var diagStatus by remember { mutableStateOf<String?>(null) }
     var exportInProgress by remember { mutableStateOf(false) }
+    var reportRefreshTick by remember { mutableIntStateOf(0) }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(TucanaColors.Bg)
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+        ) {
             // Top bar controls
             TopControlBar(
                 state = state,
@@ -95,8 +111,9 @@ fun CameraScreen(
                 }
             )
 
-            // Viewfinder
+            // Viewfinder container (black letterbox around true-aspect preview)
             Box(
+                contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
@@ -109,15 +126,19 @@ fun CameraScreen(
                         }
                     }
             ) {
-                AndroidView(
-                    factory = { ctx ->
-                        TextureView(ctx).also { tv -> controller.attachTextureView(tv) }
-                    },
-                    modifier = Modifier.fillMaxSize()
-                )
+                Box(
+                    modifier = Modifier.aspectRatio(state.previewAspectRatio.coerceIn(0.45f, 1.0f))
+                ) {
+                    AndroidView(
+                        factory = { ctx ->
+                            TextureView(ctx).also { tv -> controller.attachTextureView(tv) }
+                        },
+                        modifier = Modifier.fillMaxSize()
+                    )
 
-                if (state.gridEnabled) {
-                    RuleOfThirdsGrid(modifier = Modifier.fillMaxSize())
+                    if (state.gridEnabled) {
+                        RuleOfThirdsGrid(modifier = Modifier.fillMaxSize())
+                    }
                 }
 
                 // Subtle pipeline & AI readout
@@ -226,23 +247,35 @@ fun CameraScreen(
         if (showDiagnostic) {
             DiagnosticSheet(
                 controller = controller,
+                refreshTick = reportRefreshTick,
                 statusText = diagStatus,
                 exportBusy = exportInProgress,
                 onExport = {
                     if (exportInProgress) return@DiagnosticSheet
                     exportInProgress = true
-                    val report = controller.getProbeReport()
-                    val uri = HalCapabilityProbe.exportToDownloads(context, report)
-                    diagStatus = if (uri != null) {
-                        "Exporté dans Téléchargements (tucanacam_probe_*.json)"
-                    } else {
-                        "Échec export JSON"
+                    exportScope.launch {
+                        val uri = withContext(Dispatchers.IO) {
+                            val report = controller.getProbeReport()
+                            HalCapabilityProbe.exportToDownloads(context, report)
+                        }
+                        diagStatus = if (uri != null) {
+                            "Exporté dans Téléchargements (tucanacam_probe_*.json)"
+                        } else {
+                            "Échec export JSON"
+                        }
+                        exportInProgress = false
+                        reportRefreshTick++
                     }
-                    exportInProgress = false
                 },
                 onResetCache = {
                     controller.resetHalProbeCache()
                     diagStatus = "Cache HAL réinitialisé — relance des sondes"
+                    reportRefreshTick++
+                },
+                onClearLogs = {
+                    TucanaLogger.clearLogs()
+                    diagStatus = "Journaux et crash précédent effacés"
+                    reportRefreshTick++
                 },
                 onDismiss = { showDiagnostic = false }
             )
@@ -367,10 +400,20 @@ private fun ZoomControlStrip(
                 fontFamily = FontFamily.Monospace,
                 modifier = Modifier.width(40.dp)
             )
+            val minZ = 0.6
+            val maxZ = maxZoom.toDouble().coerceAtLeast(1.0)
+            val logMin = kotlin.math.ln(minZ)
+            val logMax = kotlin.math.ln(maxZ)
+            val sliderPos = ((kotlin.math.ln(zoomRatio.toDouble().coerceIn(minZ, maxZ)) - logMin) / (logMax - logMin))
+                .toFloat()
+                .coerceIn(0f, 1f)
             Slider(
-                value = zoomRatio.coerceIn(0.6f, maxZoom),
-                onValueChange = onSelectZoom,
-                valueRange = 0.6f..maxZoom,
+                value = sliderPos,
+                onValueChange = { t ->
+                    val z = kotlin.math.exp(logMin + t * (logMax - logMin)).toFloat()
+                    onSelectZoom(z)
+                },
+                valueRange = 0f..1f,
                 colors = SliderDefaults.colors(
                     thumbColor = TucanaColors.Brass,
                     activeTrackColor = TucanaColors.Brass
@@ -725,17 +768,27 @@ private fun RuleOfThirdsGrid(modifier: Modifier = Modifier) {
 @Composable
 private fun DiagnosticSheet(
     controller: TucanaCameraController,
+    refreshTick: Int,
     statusText: String?,
     exportBusy: Boolean,
     onExport: () -> Unit,
     onResetCache: () -> Unit,
+    onClearLogs: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    val report = remember { controller.getProbeReport() }
+    val report = remember(refreshTick) { controller.getProbeReport() }
+    val heapUsed = report.runtimeSnapshot["heapUsedMb"]?.toString() ?: "?"
+    val heapMax = report.runtimeSnapshot["heapMaxMb"]?.toString() ?: "?"
+    val storageFree = report.runtimeSnapshot["storageFreeMb"]?.toString() ?: "?"
+    val okTags = report.vendorTagStats.count { it.okCount > 0 }
+    val totalTags = report.vendorTagStats.size
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(Color(0xDD0B0D10))
+            .statusBarsPadding()
+            .navigationBarsPadding()
             .padding(20.dp)
     ) {
         Column(
@@ -752,9 +805,15 @@ private fun DiagnosticSheet(
                 fontSize = 12.sp
             )
             Text(
-                "VendorTag: ${if (report.vendorTagReflectionAllowed) "OK" else "Bloqué"} · SYSTEM_CAMERA: ${if (report.systemCameraGranted) "Accordée" else "Absente"}",
+                "VendorTag: ${if (report.vendorTagReflectionAllowed) "OK" else "Bloqué"} ($okTags/$totalTags) · SYSTEM_CAMERA: ${if (report.systemCameraGranted) "Accordée" else "Absente"}",
                 color = if (report.vendorTagReflectionAllowed && report.systemCameraGranted) TucanaColors.Ok else TucanaColors.Brass,
                 fontSize = 12.sp
+            )
+            Text(
+                "RAM Heap: $heapUsed/$heapMax MB · Stockage libre: $storageFree MB · Logiques refusés: ${if (report.failedLogicalCameraIds.isEmpty()) "aucun" else report.failedLogicalCameraIds.joinToString()}",
+                color = TucanaColors.TextSecondary,
+                fontSize = 11.sp,
+                fontFamily = FontFamily.Monospace
             )
             Spacer(Modifier.height(10.dp))
 
@@ -763,6 +822,41 @@ private fun DiagnosticSheet(
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
             ) {
+                if (!report.lastCrash.isNullOrBlank()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Color(0x33EF4444), RoundedCornerShape(8.dp))
+                            .border(1.dp, TucanaColors.Danger, RoundedCornerShape(8.dp))
+                            .padding(10.dp)
+                    ) {
+                        Text(
+                            "Dernier crash enregistré",
+                            color = Color(0xFFFCA5A5),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            report.lastCrash.lines().take(6).joinToString("\n"),
+                            color = Color(0xFFFECACA),
+                            fontSize = 10.sp,
+                            fontFamily = FontFamily.Monospace
+                        )
+                    }
+                    Spacer(Modifier.height(10.dp))
+                }
+
+                if (report.vendorTagReflectionError.isNotBlank()) {
+                    Text(
+                        "Erreur réflexion: ${report.vendorTagReflectionError}",
+                        color = Color(0xFFFCA5A5),
+                        fontSize = 10.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                    Spacer(Modifier.height(6.dp))
+                }
+
                 Text(
                     "IDs listés: ${report.listedCameraIds.joinToString()} · Sondés: ${report.cameras.size}",
                     color = TucanaColors.Brass,
@@ -782,7 +876,7 @@ private fun DiagnosticSheet(
                 report.cameras.forEach { cam ->
                     val tag = if (cam.listedInIdList) "LISTÉ" else "CACHÉ"
                     Text(
-                        text = "[$tag] ID ${cam.id} · role ${cam.roleId} · ${cam.lensKind.name} · ${cam.focalLengthMm}mm · ${cam.pixelArraySize.width}x${cam.pixelArraySize.height}",
+                        text = "[$tag] ID ${cam.id} · role ${cam.roleId} · ${cam.lensKind.name} · ${cam.focalLengthMm}mm · ${cam.pixelArraySize.width}x${cam.pixelArraySize.height} · ${cam.hardwareLevel}",
                         color = TucanaColors.TextPrimary,
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace
@@ -790,22 +884,49 @@ private fun DiagnosticSheet(
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "Sessions acceptées : ${report.acceptedSessionTypes.sorted().joinToString()}",
+                    "Sessions acceptées : ${report.acceptedSessionPairs.sorted().joinToString()}",
                     color = TucanaColors.Ok,
                     fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace
                 )
                 Text(
-                    "Sessions refusées (repli actif) : ${report.rejectedSessionTypes.sorted().joinToString()}",
+                    "Sessions refusées (repli actif) : ${report.rejectedSessionPairs.sorted().joinToString()}",
                     color = TucanaColors.Brass,
                     fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace
                 )
                 Spacer(Modifier.height(10.dp))
-                report.recentLogs.take(12).forEach { log ->
+                Text(
+                    "Sessions récentes (${report.recentLogs.size})",
+                    color = TucanaColors.Brass,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                report.recentLogs.take(15).forEach { log ->
                     Text(
                         text = "[${log.status}] ${log.mode} req=${log.requestedSessionType} → ${log.actualSessionType}: ${log.detail}",
                         color = TucanaColors.TextSecondary,
+                        fontSize = 10.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    "Journal diagnostic (${report.diagEvents.size})",
+                    color = TucanaColors.Brass,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                report.diagEvents.take(40).forEach { ev ->
+                    val evColor = when (ev.level) {
+                        "FATAL", "ERROR" -> Color(0xFFFCA5A5)
+                        "WARN" -> TucanaColors.Brass
+                        else -> TucanaColors.TextSecondary
+                    }
+                    val suffix = if (ev.detail.isNotBlank()) " · ${ev.detail.replace('\n', ' ').take(100)}" else ""
+                    Text(
+                        text = "[${ev.level}][${ev.category}] ${ev.message}$suffix",
+                        color = evColor,
                         fontSize = 10.sp,
                         fontFamily = FontFamily.Monospace
                     )
@@ -835,12 +956,21 @@ private fun DiagnosticSheet(
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Button(
-                onClick = onDismiss,
-                colors = ButtonDefaults.buttonColors(containerColor = TucanaColors.Bg),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text("Fermer", color = TucanaColors.TextPrimary)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                Button(
+                    onClick = onClearLogs,
+                    colors = ButtonDefaults.buttonColors(containerColor = TucanaColors.SurfaceElevated),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Vider logs", color = TucanaColors.TextSecondary, fontSize = 12.sp)
+                }
+                Button(
+                    onClick = onDismiss,
+                    colors = ButtonDefaults.buttonColors(containerColor = TucanaColors.Bg),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Fermer", color = TucanaColors.TextPrimary, fontSize = 12.sp)
+                }
             }
         }
     }

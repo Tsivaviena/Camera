@@ -30,8 +30,35 @@ import kotlin.math.pow
  */
 object ImageProcessingEngine {
 
-    fun decodeAndOrient(bytes: ByteArray, mirrorHorizontal: Boolean = false): Bitmap? {
-        val raw = BitmapFactory.decodeByteArray(bytes, 0, bytes.size) ?: return null
+    fun decodeAndOrient(
+        bytes: ByteArray,
+        mirrorHorizontal: Boolean = false,
+        maxPixels: Long = 32_000_000L
+    ): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var sampleSize = 1
+        if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+            var pixels = bounds.outWidth.toLong() * bounds.outHeight.toLong()
+            while (pixels > maxPixels && sampleSize < 16) {
+                sampleSize *= 2
+                pixels /= 4
+            }
+        }
+        val raw = try {
+            val opts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+        } catch (oom: OutOfMemoryError) {
+            TucanaLogger.warn("OOM", "decodeByteArray OOM at sample=$sampleSize, retrying x2", "${bounds.outWidth}x${bounds.outHeight}")
+            try {
+                val opts = BitmapFactory.Options().apply { inSampleSize = (sampleSize * 2).coerceAtMost(16) }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
+            } catch (oom2: OutOfMemoryError) {
+                TucanaLogger.error("OOM", "decodeByteArray fatal OOM", "${bounds.outWidth}x${bounds.outHeight}", oom2)
+                return null
+            }
+        } ?: return null
+
         val orientation = runCatching {
             ExifInterface(ByteArrayInputStream(bytes))
                 .getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
@@ -50,22 +77,32 @@ object ImageProcessingEngine {
         }
 
         if (matrix.isIdentity) return raw
-        return Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true).also {
-            if (it !== raw) raw.recycle()
+        return try {
+            Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true).also {
+                if (it !== raw) raw.recycle()
+            }
+        } catch (oom: OutOfMemoryError) {
+            TucanaLogger.warn("OOM", "Matrix rotate OOM, returning unrotated bitmap", "${raw.width}x${raw.height}")
+            raw
         }
     }
 
     fun applyFilter(source: Bitmap, preset: FilterPreset, intensity: Float): Bitmap {
         if (preset == FilterPreset.NATURAL || intensity <= 0.01f) return source
-        val t = intensity.coerceIn(0f, 1f)
-        val cm = buildColorMatrix(preset, t)
-        val out = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(out)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            colorFilter = ColorMatrixColorFilter(cm)
+        return try {
+            val t = intensity.coerceIn(0f, 1f)
+            val cm = buildColorMatrix(preset, t)
+            val out = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(out)
+            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                colorFilter = ColorMatrixColorFilter(cm)
+            }
+            canvas.drawBitmap(source, 0f, 0f, paint)
+            out
+        } catch (oom: OutOfMemoryError) {
+            TucanaLogger.warn("OOM", "applyFilter skipped due to low heap", "${source.width}x${source.height}")
+            source
         }
-        canvas.drawBitmap(source, 0f, 0f, paint)
-        return out
     }
 
     fun buildColorMatrix(preset: FilterPreset, intensity: Float): ColorMatrix {
@@ -98,43 +135,53 @@ object ImageProcessingEngine {
         val blurStrength = ((16f - fNumber.coerceIn(1.4f, 16f)) / 14.6f).coerceIn(0f, 1f)
         if (blurStrength <= 0.05f) return source
 
-        val scale = (0.12f + (1f - blurStrength) * 0.2f).coerceIn(0.08f, 0.35f)
-        val smallW = max(24, (source.width * scale).toInt())
-        val smallH = max(24, (source.height * scale).toInt())
-        val small = Bitmap.createScaledBitmap(source, smallW, smallH, true)
-        val blurred = Bitmap.createScaledBitmap(small, source.width, source.height, true)
-        small.recycle()
+        var small: Bitmap? = null
+        var blurred: Bitmap? = null
+        var sharpLayer: Bitmap? = null
+        return try {
+            val scale = (0.12f + (1f - blurStrength) * 0.2f).coerceIn(0.08f, 0.35f)
+            val smallW = max(24, (source.width * scale).toInt())
+            val smallH = max(24, (source.height * scale).toInt())
+            small = Bitmap.createScaledBitmap(source, smallW, smallH, true)
+            blurred = Bitmap.createScaledBitmap(small, source.width, source.height, true)
+            small.recycle()
+            small = null
 
-        val result = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(result)
-        canvas.drawBitmap(blurred, 0f, 0f, null)
+            val result = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(result)
+            canvas.drawBitmap(blurred, 0f, 0f, null)
 
-        // Mask the sharp subject on top with feathered radial gradient
-        val sharpLayer = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
-        val sharpCanvas = Canvas(sharpLayer)
-        sharpCanvas.drawBitmap(source, 0f, 0f, null)
+            // Mask the sharp subject on top with feathered radial gradient
+            sharpLayer = Bitmap.createBitmap(source.width, source.height, Bitmap.Config.ARGB_8888)
+            val sharpCanvas = Canvas(sharpLayer)
+            sharpCanvas.drawBitmap(source, 0f, 0f, null)
 
-        val cx = source.width * focusX.coerceIn(0.15f, 0.85f)
-        val cy = source.height * focusY.coerceIn(0.15f, 0.85f)
-        val radius = min(source.width, source.height) * (0.28f + (1f - blurStrength) * 0.24f)
+            val cx = source.width * focusX.coerceIn(0.15f, 0.85f)
+            val cy = source.height * focusY.coerceIn(0.15f, 0.85f)
+            val radius = min(source.width, source.height) * (0.28f + (1f - blurStrength) * 0.24f)
 
-        val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
-            shader = RadialGradient(
-                cx,
-                cy,
-                radius * 1.45f,
-                intArrayOf(Color.BLACK, Color.BLACK, Color.TRANSPARENT),
-                floatArrayOf(0f, 0.56f, 1f),
-                Shader.TileMode.CLAMP
-            )
+            val maskPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                xfermode = PorterDuffXfermode(PorterDuff.Mode.DST_IN)
+                shader = RadialGradient(
+                    cx,
+                    cy,
+                    radius * 1.45f,
+                    intArrayOf(Color.BLACK, Color.BLACK, Color.TRANSPARENT),
+                    floatArrayOf(0f, 0.56f, 1f),
+                    Shader.TileMode.CLAMP
+                )
+            }
+            sharpCanvas.drawRect(0f, 0f, source.width.toFloat(), source.height.toFloat(), maskPaint)
+            canvas.drawBitmap(sharpLayer, 0f, 0f, null)
+            result
+        } catch (oom: OutOfMemoryError) {
+            TucanaLogger.warn("OOM", "applySoftwareBokeh skipped due to low heap", "${source.width}x${source.height}")
+            source
+        } finally {
+            small?.recycle()
+            blurred?.recycle()
+            sharpLayer?.recycle()
         }
-        sharpCanvas.drawRect(0f, 0f, source.width.toFloat(), source.height.toFloat(), maskPaint)
-        canvas.drawBitmap(sharpLayer, 0f, 0f, null)
-
-        sharpLayer.recycle()
-        blurred.recycle()
-        return result
     }
 
     /**
@@ -145,69 +192,73 @@ object ImageProcessingEngine {
         require(frames.isNotEmpty()) { "At least one frame required" }
         if (frames.size == 1) return frames.first()
 
-        val maxDim = 2560
-        val base = frames.first()
-        val ratio = min(1f, maxDim.toFloat() / max(base.width, base.height).toFloat())
-        val w = max(1, (base.width * ratio).toInt())
-        val h = max(1, (base.height * ratio).toInt())
+        val scaledFrames = mutableListOf<Bitmap>()
+        return try {
+            val maxDim = 2560
+            val base = frames.first()
+            val ratio = min(1f, maxDim.toFloat() / max(base.width, base.height).toFloat())
+            val w = max(1, (base.width * ratio).toInt())
+            val h = max(1, (base.height * ratio).toInt())
 
-        val scaledFrames = frames.map { f ->
-            if (f.width == w && f.height == h) f else Bitmap.createScaledBitmap(f, w, h, true)
-        }
-        val count = scaledFrames.size
-        val size = w * h
-        val accR = FloatArray(size)
-        val accG = FloatArray(size)
-        val accB = FloatArray(size)
-        val accW = FloatArray(size)
-        val row = IntArray(w)
+            frames.forEach { f ->
+                scaledFrames.add(if (f.width == w && f.height == h) f else Bitmap.createScaledBitmap(f, w, h, true))
+            }
+            val size = w * h
+            val accR = FloatArray(size)
+            val accG = FloatArray(size)
+            val accB = FloatArray(size)
+            val accW = FloatArray(size)
+            val row = IntArray(w)
 
-        scaledFrames.forEach { bmp ->
-            for (y in 0 until h) {
-                bmp.getPixels(row, 0, w, 0, y, w, 1)
-                val offset = y * w
-                for (x in 0 until w) {
-                    val c = row[x]
-                    val r = (c shr 16) and 0xFF
-                    val g = (c shr 8) and 0xFF
-                    val b = c and 0xFF
-                    val lum = (0.299f * r + 0.587f * g + 0.114f * b) / 255f
-                    // Bell-curve weight favoring well-exposed midtones (Mertens-inspired)
-                    val diff = lum - 0.5f
-                    val weight = if (liftShadows) {
-                        1.0f + (1f - lum) * 0.35f
-                    } else {
-                        max(0.05f, kotlin.math.exp(-(diff * diff) / (2f * 0.22f * 0.22f)))
+            scaledFrames.forEach { bmp ->
+                for (y in 0 until h) {
+                    bmp.getPixels(row, 0, w, 0, y, w, 1)
+                    val offset = y * w
+                    for (x in 0 until w) {
+                        val c = row[x]
+                        val r = (c shr 16) and 0xFF
+                        val g = (c shr 8) and 0xFF
+                        val b = c and 0xFF
+                        val lum = (0.299f * r + 0.587f * g + 0.114f * b) / 255f
+                        // Bell-curve weight favoring well-exposed midtones (Mertens-inspired)
+                        val diff = lum - 0.5f
+                        val weight = if (liftShadows) {
+                            1.0f + (1f - lum) * 0.35f
+                        } else {
+                            max(0.05f, kotlin.math.exp(-(diff * diff) / (2f * 0.22f * 0.22f)))
+                        }
+                        val idx = offset + x
+                        accR[idx] += r * weight
+                        accG[idx] += g * weight
+                        accB[idx] += b * weight
+                        accW[idx] += weight
                     }
-                    val idx = offset + x
-                    accR[idx] += r * weight
-                    accG[idx] += g * weight
-                    accB[idx] += b * weight
-                    accW[idx] += weight
                 }
             }
-        }
 
-        val outPixels = IntArray(size)
-        val gamma = if (liftShadows) 0.86 else 1.0
-        for (i in 0 until size) {
-            val invW = 1f / max(0.0001f, accW[i])
-            var r = (accR[i] * invW / 255f).coerceIn(0f, 1f)
-            var g = (accG[i] * invW / 255f).coerceIn(0f, 1f)
-            var b = (accB[i] * invW / 255f).coerceIn(0f, 1f)
-            if (liftShadows) {
-                r = r.toDouble().pow(gamma).toFloat()
-                g = g.toDouble().pow(gamma).toFloat()
-                b = b.toDouble().pow(gamma).toFloat()
+            val outPixels = IntArray(size)
+            val gamma = if (liftShadows) 0.86 else 1.0
+            for (i in 0 until size) {
+                val invW = 1f / max(0.0001f, accW[i])
+                var r = (accR[i] * invW / 255f).coerceIn(0f, 1f)
+                var g = (accG[i] * invW / 255f).coerceIn(0f, 1f)
+                var b = (accB[i] * invW / 255f).coerceIn(0f, 1f)
+                if (liftShadows) {
+                    r = r.toDouble().pow(gamma).toFloat()
+                    g = g.toDouble().pow(gamma).toFloat()
+                    b = b.toDouble().pow(gamma).toFloat()
+                }
+                outPixels[i] = Color.rgb((r * 255f).toInt(), (g * 255f).toInt(), (b * 255f).toInt())
             }
-            outPixels[i] = Color.rgb((r * 255f).toInt(), (g * 255f).toInt(), (b * 255f).toInt())
+            Bitmap.createBitmap(outPixels, w, h, Bitmap.Config.ARGB_8888)
+        } catch (oom: OutOfMemoryError) {
+            TucanaLogger.warn("OOM", "fuseFrames OOM, returning base frame", "${frames.first().width}x${frames.first().height}")
+            frames.first()
+        } finally {
+            scaledFrames.forEachIndexed { i, bmp ->
+                if (i < frames.size && bmp !== frames[i]) runCatching { bmp.recycle() }
+            }
         }
-
-        scaledFrames.forEachIndexed { i, bmp ->
-            if (bmp !== frames[i]) bmp.recycle()
-        }
-
-        return Bitmap.createBitmap(outPixels, w, h, Bitmap.Config.ARGB_8888)
     }
 
     /**
@@ -280,31 +331,36 @@ object ImageProcessingEngine {
     }
 
     fun applyWatermark(source: Bitmap, lensLabel: String, focalMm: Float, aperture: Float, isoText: String): Bitmap {
-        val barHeight = max(84, (source.height * 0.065f).toInt())
-        val out = Bitmap.createBitmap(source.width, source.height + barHeight, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(out)
-        canvas.drawColor(Color.rgb(12, 14, 18))
-        canvas.drawBitmap(source, 0f, 0f, null)
+        return try {
+            val barHeight = max(84, (source.height * 0.065f).toInt())
+            val out = Bitmap.createBitmap(source.width, source.height + barHeight, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(out)
+            canvas.drawColor(Color.rgb(12, 14, 18))
+            canvas.drawBitmap(source, 0f, 0f, null)
 
-        val textSize = max(24f, barHeight * 0.30f)
-        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            this.textSize = textSize
-            isFakeBoldText = true
-        }
-        val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.rgb(190, 198, 210)
-            this.textSize = textSize * 0.78f
-        }
-        val pad = barHeight * 0.45f
-        val baseline = source.height + barHeight * 0.62f
-        canvas.drawText("TucanaCam · $lensLabel", pad, baseline, titlePaint)
+            val textSize = max(24f, barHeight * 0.30f)
+            val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.WHITE
+                this.textSize = textSize
+                isFakeBoldText = true
+            }
+            val metaPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.rgb(190, 198, 210)
+                this.textSize = textSize * 0.78f
+            }
+            val pad = barHeight * 0.45f
+            val baseline = source.height + barHeight * 0.62f
+            canvas.drawText("TucanaCam · $lensLabel", pad, baseline, titlePaint)
 
-        val dateStr = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.FRANCE).format(Date())
-        val meta = String.format(Locale.US, "%.2fmm  f/%.2f  %s  ·  %s", focalMm, aperture, isoText, dateStr)
-        val metaWidth = metaPaint.measureText(meta)
-        canvas.drawText(meta, out.width - pad - metaWidth, baseline, metaPaint)
-        return out
+            val dateStr = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.FRANCE).format(Date())
+            val meta = String.format(Locale.US, "%.2fmm  f/%.2f  %s  ·  %s", focalMm, aperture, isoText, dateStr)
+            val metaWidth = metaPaint.measureText(meta)
+            canvas.drawText(meta, out.width - pad - metaWidth, baseline, metaPaint)
+            out
+        } catch (oom: OutOfMemoryError) {
+            TucanaLogger.warn("OOM", "applyWatermark skipped due to low heap", "${source.width}x${source.height}")
+            source
+        }
     }
 
     /**

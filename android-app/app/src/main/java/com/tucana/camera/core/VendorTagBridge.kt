@@ -15,19 +15,68 @@ object VendorTagBridge {
     private val reqKeyCache = ConcurrentHashMap<String, CaptureRequest.Key<*>?>()
     private val resKeyCache = ConcurrentHashMap<String, CaptureResult.Key<*>?>()
 
+    private class MutableTagStat(
+        val kind: String,
+        val name: String,
+        @Volatile var okCount: Int = 0,
+        @Volatile var nullOrMissCount: Int = 0,
+        @Volatile var failCount: Int = 0,
+        @Volatile var lastValue: String = "",
+        @Volatile var lastError: String = ""
+    )
+
+    private val tagStats = ConcurrentHashMap<String, MutableTagStat>()
+
     @Volatile
     private var reflectionBlocked: Boolean = false
 
+    @Volatile
+    var reflectionError: String = ""
+        private set
+
     val isReflectionAvailable: Boolean
         get() = !reflectionBlocked
+
+    private fun recordTag(kind: String, name: String, ok: Boolean, miss: Boolean = false, value: String? = null, error: String? = null) {
+        val id = "$kind|$name"
+        val stat = tagStats.getOrPut(id) { MutableTagStat(kind, name) }
+        if (ok) {
+            stat.okCount++
+            if (value != null) stat.lastValue = value.take(120)
+        } else if (miss) {
+            stat.nullOrMissCount++
+        } else {
+            stat.failCount++
+        }
+        if (!error.isNullOrBlank()) stat.lastError = error.take(160)
+    }
+
+    fun getDiagnostics(): List<VendorTagDiag> = tagStats.values
+        .map {
+            VendorTagDiag(
+                kind = it.kind,
+                name = it.name,
+                okCount = it.okCount,
+                missCount = it.nullOrMissCount,
+                failCount = it.failCount,
+                lastValue = it.lastValue,
+                lastError = it.lastError
+            )
+        }
+        .sortedWith(compareBy({ it.kind }, { it.name }))
+
+    fun resetDiagnostics() {
+        tagStats.clear()
+    }
 
     private val charConstructor: Constructor<CameraCharacteristics.Key<*>>? by lazy {
         runCatching {
             CameraCharacteristics.Key::class.java
                 .getDeclaredConstructor(String::class.java, Class::class.java)
                 .apply { isAccessible = true }
-        }.onFailure {
+        }.onFailure { t ->
             reflectionBlocked = true
+            reflectionError = "${t.javaClass.simpleName}: ${t.message ?: ""}"
         }.getOrNull()
     }
 
@@ -36,8 +85,9 @@ object VendorTagBridge {
             CaptureRequest.Key::class.java
                 .getDeclaredConstructor(String::class.java, Class::class.java)
                 .apply { isAccessible = true }
-        }.onFailure {
+        }.onFailure { t ->
             reflectionBlocked = true
+            reflectionError = "${t.javaClass.simpleName}: ${t.message ?: ""}"
         }.getOrNull()
     }
 
@@ -46,8 +96,9 @@ object VendorTagBridge {
             CaptureResult.Key::class.java
                 .getDeclaredConstructor(String::class.java, Class::class.java)
                 .apply { isAccessible = true }
-        }.onFailure {
+        }.onFailure { t ->
             reflectionBlocked = true
+            reflectionError = "${t.javaClass.simpleName}: ${t.message ?: ""}"
         }.getOrNull()
     }
 
@@ -57,16 +108,30 @@ object VendorTagBridge {
         name: String,
         type: Class<T>
     ): T? {
-        if (reflectionBlocked) return null
+        if (reflectionBlocked) {
+            recordTag("CHAR", name, ok = false, error = reflectionError.ifBlank { "reflection blocked" })
+            return null
+        }
         val cacheId = "$name|${type.name}"
         val key = charKeyCache.getOrPut(cacheId) {
             runCatching {
                 charConstructor?.newInstance(name, type)
+            }.onFailure { t ->
+                recordTag("CHAR", name, ok = false, error = "${t.javaClass.simpleName}: ${t.message}")
             }.getOrNull()
         } ?: return null
 
         return runCatching {
-            characteristics.get(key as CameraCharacteristics.Key<T>)
+            val v = characteristics.get(key as CameraCharacteristics.Key<T>)
+            if (v != null) {
+                val summary = if (v is IntArray) v.take(12).joinToString(",") else v.toString()
+                recordTag("CHAR", name, ok = true, value = summary)
+            } else {
+                recordTag("CHAR", name, ok = false, miss = true)
+            }
+            v
+        }.onFailure { t ->
+            recordTag("CHAR", name, ok = false, error = "${t.javaClass.simpleName}: ${t.message}")
         }.getOrNull()
     }
 
@@ -77,17 +142,25 @@ object VendorTagBridge {
         type: Class<T>,
         value: T
     ): Boolean {
-        if (reflectionBlocked) return false
+        if (reflectionBlocked) {
+            recordTag("REQ", name, ok = false, error = reflectionError.ifBlank { "reflection blocked" })
+            return false
+        }
         val cacheId = "$name|${type.name}"
         val key = reqKeyCache.getOrPut(cacheId) {
             runCatching {
                 reqConstructor?.newInstance(name, type)
+            }.onFailure { t ->
+                recordTag("REQ", name, ok = false, error = "${t.javaClass.simpleName}: ${t.message}")
             }.getOrNull()
         } ?: return false
 
         return runCatching {
             builder.set(key as CaptureRequest.Key<T>, value)
+            recordTag("REQ", name, ok = true, value = value?.toString())
             true
+        }.onFailure { t ->
+            recordTag("REQ", name, ok = false, error = "${t.javaClass.simpleName}: ${t.message}")
         }.getOrDefault(false)
     }
 
@@ -106,7 +179,15 @@ object VendorTagBridge {
         } ?: return null
 
         return runCatching {
-            result.get(key as CaptureResult.Key<T>)
+            val v = result.get(key as CaptureResult.Key<T>)
+            if (v != null) {
+                recordTag("RES", name, ok = true, value = v.toString())
+            } else {
+                recordTag("RES", name, ok = false, miss = true)
+            }
+            v
+        }.onFailure { t ->
+            recordTag("RES", name, ok = false, error = "${t.javaClass.simpleName}: ${t.message}")
         }.getOrNull()
     }
 
