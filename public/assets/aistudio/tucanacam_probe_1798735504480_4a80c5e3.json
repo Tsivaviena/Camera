@@ -1,0 +1,2516 @@
+{
+  "schemaVersion": 2,
+  "deviceModel": "Xiaomi MiCC9 Pro (tucana)",
+  "androidVersion": "16",
+  "sdkInt": 36,
+  "packageName": "com.android.camera",
+  "vendorTagReflectionAllowed": true,
+  "vendorTagReflectionError": "",
+  "systemCameraGranted": false,
+  "listedCameraIds": [
+    "0",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14"
+  ],
+  "failedLogicalCameraIds": [
+    "6",
+    "7",
+    "8"
+  ],
+  "auxSystemProps": {
+    "vendor.camera.aux.packagelist": "org.codeaurora.snapcam,com.android.camera,org.lineageos.aperture,org.lineageos.aperture.dev",
+    "persist.vendor.camera.privapp.list": "com.android.camera",
+    "camera.aux.packagelist": "",
+    "vendor.camera.aux.packageblacklist": "",
+    "vendor.camera.remapid": "",
+    "camera.disable_zsl_mode": "1",
+    "persist.vendor.camera.expose.aux": "",
+    "ro.product.device": "tucana",
+    "ro.build.version.security_patch": "2026-12-01"
+  },
+  "hiddenIdProbeErrors": {},
+  "generatedAtMs": 1798735504464,
+  "runtimeSnapshot": {
+    "heapUsedMb": 12,
+    "heapMaxMb": 512,
+    "heapFreeMb": 500,
+    "deviceRamAvailMb": 3737,
+    "deviceRamTotalMb": 7501,
+    "deviceLowMemory": false,
+    "appVersionName": "1.0.0-debug",
+    "appVersionCode": 1,
+    "permissions": {
+      "android.permission.CAMERA": true,
+      "android.permission.RECORD_AUDIO": true,
+      "android.permission.ACCESS_FINE_LOCATION": true,
+      "android.permission.SYSTEM_CAMERA": false,
+      "android.permission.WRITE_MEDIA_STORAGE": false,
+      "android.permission.READ_MEDIA_IMAGES": false,
+      "android.permission.READ_MEDIA_VIDEO": false
+    },
+    "storageFreeMb": 191908,
+    "storageTotalMb": 233733,
+    "screenPx": "1080x2340",
+    "densityDpi": 440,
+    "buildFingerprint": "Xiaomi\/raphael\/raphael:11\/RKQ1.200826.002\/V12.5.2.0.RFKMIXM:user\/release-keys",
+    "buildDisplay": "BP4A.251205.006 release-keys",
+    "socModel": "SM7150",
+    "abis": "arm64-v8a,armeabi-v7a,armeabi",
+    "activeMode": "FILTERS",
+    "activeCameraId": "3",
+    "activeSessionType": 32775,
+    "zoomRatio": 0.9389069,
+    "usingSatZoom": false,
+    "hdrMode": "AUTO",
+    "flashMode": "OFF",
+    "eisEnabled": true,
+    "video4k": true,
+    "watermarkEnabled": true,
+    "isCapturing": false,
+    "isRecording": false,
+    "hasHalSat": false,
+    "hasHalBokeh": true,
+    "hasHalQcfa": true,
+    "previewAspectRatio": 0.75,
+    "lastAutoIso": 1604,
+    "lastAutoExposureNs": 40000001
+  },
+  "lastCrash": null,
+  "cameras": [
+    {
+      "id": "0",
+      "listedInIdList": true,
+      "roleId": 0,
+      "vendorRoleIds": [],
+      "logicalCameraType": 0,
+      "lensKind": "MAIN",
+      "hardwareLevel": "LEVEL_3",
+      "sensorOrientation": 90,
+      "focalMm": 6.74,
+      "aperture": 1.69,
+      "pixelArray": "6016x4512",
+      "activeArray": "6016x4512",
+      "maxJpeg": "4032x3024",
+      "maxDigitalZoom": 10,
+      "zoomRatioRange": "[1.0, 10.0]",
+      "dfovDeg": 83.50303,
+      "equiv35mm": 24.236784,
+      "minFocusDistance": 10,
+      "availableAfModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableVideoStabModes": [
+        0,
+        1
+      ],
+      "availableControlModes": [
+        0,
+        1,
+        2
+      ],
+      "availableEdgeModes": [
+        1,
+        2,
+        0,
+        3
+      ],
+      "availableNoiseReductionModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableFpsRanges": [
+        "[3, 10]",
+        "[10, 10]",
+        "[15, 15]",
+        "[30, 30]",
+        "[8, 30]"
+      ],
+      "aeCompRange": "[-24, 24]",
+      "aeCompStep": 0.16666667,
+      "maxOutputStreamsRawProcStall": "1\/3\/2",
+      "hasOis": true,
+      "hasFlash": true,
+      "supportsRaw": true,
+      "supportsHighSpeed": false,
+      "supportsQcfaTag": true,
+      "qtiQcfaValue": 1,
+      "jpegSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "rawSizes": [
+        "6016x4512"
+      ],
+      "videoSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "previewSizes": [
+        "1920x1440",
+        "1920x1080",
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720"
+      ],
+      "qcfaMaxJpeg": "12032x9024",
+      "xiaomiMaxJpeg": "none",
+      "xiaomiSrMaxJpeg": "none",
+      "isoRange": "[100, 3200]",
+      "exposureRangeNs": "[84120, 32000980320]"
+    },
+    {
+      "id": "1",
+      "listedInIdList": true,
+      "roleId": 1,
+      "vendorRoleIds": [],
+      "logicalCameraType": 0,
+      "lensKind": "FRONT",
+      "hardwareLevel": "LEVEL_3",
+      "sensorOrientation": 270,
+      "focalMm": 3.85,
+      "aperture": 2,
+      "pixelArray": "3280x2464",
+      "activeArray": "3280x2464",
+      "maxJpeg": "3280x2464",
+      "maxDigitalZoom": 10,
+      "zoomRatioRange": "[1.0, 10.0]",
+      "dfovDeg": 80.89167,
+      "equiv35mm": 25.377892,
+      "minFocusDistance": 0,
+      "availableAfModes": [
+        0
+      ],
+      "availableVideoStabModes": [
+        0,
+        1
+      ],
+      "availableControlModes": [
+        0,
+        1,
+        2
+      ],
+      "availableEdgeModes": [
+        1,
+        2,
+        0,
+        3
+      ],
+      "availableNoiseReductionModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableFpsRanges": [
+        "[15, 15]",
+        "[30, 30]",
+        "[8, 30]"
+      ],
+      "aeCompRange": "[-24, 24]",
+      "aeCompStep": 0.16666667,
+      "maxOutputStreamsRawProcStall": "1\/3\/2",
+      "hasOis": false,
+      "hasFlash": false,
+      "supportsRaw": true,
+      "supportsHighSpeed": false,
+      "supportsQcfaTag": true,
+      "qtiQcfaValue": 1,
+      "jpegSizes": [
+        "3280x2464",
+        "3264x2448",
+        "3008x2256",
+        "3008x1692",
+        "3008x1388",
+        "1920x1440"
+      ],
+      "rawSizes": [
+        "3280x2464"
+      ],
+      "videoSizes": [
+        "3280x2464",
+        "3264x2448",
+        "3008x2256",
+        "3008x1692",
+        "3008x1388",
+        "1920x1440"
+      ],
+      "previewSizes": [
+        "1920x1440",
+        "1920x1080",
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720"
+      ],
+      "qcfaMaxJpeg": "6560x4920",
+      "xiaomiMaxJpeg": "none",
+      "xiaomiSrMaxJpeg": "none",
+      "isoRange": "[100, 3200]",
+      "exposureRangeNs": "[72288, 359536416]"
+    },
+    {
+      "id": "2",
+      "listedInIdList": true,
+      "roleId": 20,
+      "vendorRoleIds": [],
+      "logicalCameraType": 0,
+      "lensKind": "TELE_2X",
+      "hardwareLevel": "LEVEL_3",
+      "sensorOrientation": 90,
+      "focalMm": 8.16,
+      "aperture": 2,
+      "pixelArray": "4032x3024",
+      "activeArray": "4032x3024",
+      "maxJpeg": "4032x3024",
+      "maxDigitalZoom": 10,
+      "zoomRatioRange": "[1.0, 10.0]",
+      "dfovDeg": 46.76277,
+      "equiv35mm": 50.03622,
+      "minFocusDistance": 3.3333333,
+      "availableAfModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableVideoStabModes": [
+        0,
+        1
+      ],
+      "availableControlModes": [
+        0,
+        1,
+        2
+      ],
+      "availableEdgeModes": [
+        1,
+        2,
+        0,
+        3
+      ],
+      "availableNoiseReductionModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableFpsRanges": [
+        "[15, 15]",
+        "[30, 30]",
+        "[8, 30]"
+      ],
+      "aeCompRange": "[-24, 24]",
+      "aeCompStep": 0.16666667,
+      "maxOutputStreamsRawProcStall": "1\/3\/2",
+      "hasOis": false,
+      "hasFlash": true,
+      "supportsRaw": false,
+      "supportsHighSpeed": false,
+      "supportsQcfaTag": false,
+      "qtiQcfaValue": -1,
+      "jpegSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "rawSizes": [
+        "4032x3024"
+      ],
+      "videoSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "previewSizes": [
+        "1920x1440",
+        "1920x1080",
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720"
+      ],
+      "qcfaMaxJpeg": "none",
+      "xiaomiMaxJpeg": "none",
+      "xiaomiSrMaxJpeg": "none",
+      "isoRange": "[100, 1600]",
+      "exposureRangeNs": "[0, 693279730]"
+    },
+    {
+      "id": "3",
+      "listedInIdList": true,
+      "roleId": 21,
+      "vendorRoleIds": [],
+      "logicalCameraType": 0,
+      "lensKind": "ULTRA_WIDE",
+      "hardwareLevel": "LEVEL_3",
+      "sensorOrientation": 90,
+      "focalMm": 2.35,
+      "aperture": 2.2,
+      "pixelArray": "5184x3880",
+      "activeArray": "5184x3880",
+      "maxJpeg": "4032x3024",
+      "maxDigitalZoom": 10,
+      "zoomRatioRange": "[1.0, 10.0]",
+      "dfovDeg": 108.05226,
+      "equiv35mm": 15.702449,
+      "minFocusDistance": 66.666664,
+      "availableAfModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableVideoStabModes": [
+        0,
+        1
+      ],
+      "availableControlModes": [
+        0,
+        1,
+        2
+      ],
+      "availableEdgeModes": [
+        1,
+        2,
+        0,
+        3
+      ],
+      "availableNoiseReductionModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableFpsRanges": [
+        "[15, 15]",
+        "[30, 30]",
+        "[8, 30]"
+      ],
+      "aeCompRange": "[-24, 24]",
+      "aeCompStep": 0.16666667,
+      "maxOutputStreamsRawProcStall": "1\/3\/2",
+      "hasOis": false,
+      "hasFlash": true,
+      "supportsRaw": true,
+      "supportsHighSpeed": true,
+      "supportsQcfaTag": false,
+      "qtiQcfaValue": -1,
+      "jpegSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "rawSizes": [
+        "5184x3880"
+      ],
+      "videoSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "previewSizes": [
+        "1920x1440",
+        "1920x1080",
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720"
+      ],
+      "qcfaMaxJpeg": "none",
+      "xiaomiMaxJpeg": "none",
+      "xiaomiSrMaxJpeg": "none",
+      "isoRange": "[100, 1600]",
+      "exposureRangeNs": "[7394, 47669118000]"
+    },
+    {
+      "id": "4",
+      "listedInIdList": true,
+      "roleId": 22,
+      "vendorRoleIds": [],
+      "logicalCameraType": 0,
+      "lensKind": "MACRO",
+      "hardwareLevel": "LEVEL_3",
+      "sensorOrientation": 90,
+      "focalMm": 1.94,
+      "aperture": 2.4,
+      "pixelArray": "1600x1200",
+      "activeArray": "1600x1200",
+      "maxJpeg": "1600x1200",
+      "maxDigitalZoom": 10,
+      "zoomRatioRange": "[1.0, 10.0]",
+      "dfovDeg": 59.99736,
+      "equiv35mm": 37.47198,
+      "minFocusDistance": 50,
+      "availableAfModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableVideoStabModes": [
+        0,
+        1
+      ],
+      "availableControlModes": [
+        0,
+        1,
+        2
+      ],
+      "availableEdgeModes": [
+        1,
+        2,
+        0,
+        3
+      ],
+      "availableNoiseReductionModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableFpsRanges": [
+        "[15, 15]",
+        "[30, 30]",
+        "[8, 30]"
+      ],
+      "aeCompRange": "[-24, 24]",
+      "aeCompStep": 0.16666667,
+      "maxOutputStreamsRawProcStall": "1\/3\/2",
+      "hasOis": false,
+      "hasFlash": true,
+      "supportsRaw": true,
+      "supportsHighSpeed": false,
+      "supportsQcfaTag": false,
+      "qtiQcfaValue": -1,
+      "jpegSizes": [
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720",
+        "1440x720",
+        "1280x720"
+      ],
+      "rawSizes": [
+        "1600x1200"
+      ],
+      "videoSizes": [
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720",
+        "1440x720",
+        "1280x720"
+      ],
+      "previewSizes": [
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720",
+        "1440x720",
+        "1280x720"
+      ],
+      "qcfaMaxJpeg": "none",
+      "xiaomiMaxJpeg": "none",
+      "xiaomiSrMaxJpeg": "none",
+      "isoRange": "[100, 1600]",
+      "exposureRangeNs": "[0, 634099200]"
+    },
+    {
+      "id": "5",
+      "listedInIdList": true,
+      "roleId": 23,
+      "vendorRoleIds": [],
+      "logicalCameraType": 0,
+      "lensKind": "TELE_5X",
+      "hardwareLevel": "LEVEL_3",
+      "sensorOrientation": 90,
+      "focalMm": 8.74,
+      "aperture": 2,
+      "pixelArray": "3264x2448",
+      "activeArray": "3264x2448",
+      "maxJpeg": "3264x2448",
+      "maxDigitalZoom": 10,
+      "zoomRatioRange": "[1.0, 10.0]",
+      "dfovDeg": 26.47917,
+      "equiv35mm": 91.94829,
+      "minFocusDistance": 2,
+      "availableAfModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableVideoStabModes": [
+        0,
+        1
+      ],
+      "availableControlModes": [
+        0,
+        1,
+        2
+      ],
+      "availableEdgeModes": [
+        1,
+        2,
+        0,
+        3
+      ],
+      "availableNoiseReductionModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableFpsRanges": [
+        "[15, 15]",
+        "[30, 30]",
+        "[8, 30]"
+      ],
+      "aeCompRange": "[-24, 24]",
+      "aeCompStep": 0.16666667,
+      "maxOutputStreamsRawProcStall": "1\/3\/2",
+      "hasOis": true,
+      "hasFlash": true,
+      "supportsRaw": false,
+      "supportsHighSpeed": false,
+      "supportsQcfaTag": false,
+      "qtiQcfaValue": -1,
+      "jpegSizes": [
+        "3264x2448",
+        "3008x2256",
+        "3008x1692",
+        "3008x1388",
+        "1920x1440",
+        "2340x1080"
+      ],
+      "rawSizes": [
+        "3264x2448"
+      ],
+      "videoSizes": [
+        "3264x2448",
+        "3008x2256",
+        "3008x1692",
+        "3008x1388",
+        "1920x1440",
+        "2340x1080"
+      ],
+      "previewSizes": [
+        "1920x1440",
+        "1920x1080",
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720"
+      ],
+      "qcfaMaxJpeg": "none",
+      "xiaomiMaxJpeg": "none",
+      "xiaomiSrMaxJpeg": "none",
+      "isoRange": "[100, 1600]",
+      "exposureRangeNs": "[45088, 369327080]"
+    },
+    {
+      "id": "6",
+      "listedInIdList": true,
+      "roleId": 60,
+      "vendorRoleIds": [],
+      "logicalCameraType": 2,
+      "lensKind": "LOGICAL_SAT",
+      "hardwareLevel": "LEVEL_3",
+      "sensorOrientation": 90,
+      "focalMm": 6.74,
+      "aperture": 1.69,
+      "pixelArray": "6016x4512",
+      "activeArray": "6016x4512",
+      "maxJpeg": "4032x3024",
+      "maxDigitalZoom": 50,
+      "zoomRatioRange": "[1.0, 50.0]",
+      "dfovDeg": 83.50303,
+      "equiv35mm": 24.236784,
+      "minFocusDistance": 10,
+      "availableAfModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableVideoStabModes": [
+        0,
+        1
+      ],
+      "availableControlModes": [
+        0,
+        1,
+        2
+      ],
+      "availableEdgeModes": [
+        1,
+        2,
+        0,
+        3
+      ],
+      "availableNoiseReductionModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableFpsRanges": [
+        "[3, 10]",
+        "[10, 10]",
+        "[15, 15]",
+        "[30, 30]",
+        "[8, 30]"
+      ],
+      "aeCompRange": "[-24, 24]",
+      "aeCompStep": 0.16666667,
+      "maxOutputStreamsRawProcStall": "1\/3\/2",
+      "hasOis": true,
+      "hasFlash": true,
+      "supportsRaw": true,
+      "supportsHighSpeed": false,
+      "supportsQcfaTag": true,
+      "qtiQcfaValue": 1,
+      "jpegSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "rawSizes": [
+        "6016x4512",
+        "4032x3024"
+      ],
+      "videoSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "previewSizes": [
+        "1920x1440",
+        "1920x1080",
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720"
+      ],
+      "qcfaMaxJpeg": "12032x9024",
+      "xiaomiMaxJpeg": "none",
+      "xiaomiSrMaxJpeg": "none",
+      "isoRange": "[100, 3200]",
+      "exposureRangeNs": "[84120, 32000980320]"
+    },
+    {
+      "id": "7",
+      "listedInIdList": true,
+      "roleId": 61,
+      "vendorRoleIds": [],
+      "logicalCameraType": 1,
+      "lensKind": "LOGICAL_BOKEH",
+      "hardwareLevel": "LEVEL_3",
+      "sensorOrientation": 90,
+      "focalMm": 8.16,
+      "aperture": 2,
+      "pixelArray": "4032x3024",
+      "activeArray": "4032x3024",
+      "maxJpeg": "4032x3024",
+      "maxDigitalZoom": 10,
+      "zoomRatioRange": "[1.0, 10.0]",
+      "dfovDeg": 46.76277,
+      "equiv35mm": 50.03622,
+      "minFocusDistance": 3.3333333,
+      "availableAfModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableVideoStabModes": [
+        0,
+        1
+      ],
+      "availableControlModes": [
+        0,
+        1,
+        2
+      ],
+      "availableEdgeModes": [
+        1,
+        2,
+        0,
+        3
+      ],
+      "availableNoiseReductionModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableFpsRanges": [
+        "[15, 15]",
+        "[30, 30]",
+        "[8, 30]"
+      ],
+      "aeCompRange": "[-24, 24]",
+      "aeCompStep": 0.16666667,
+      "maxOutputStreamsRawProcStall": "1\/3\/2",
+      "hasOis": false,
+      "hasFlash": true,
+      "supportsRaw": false,
+      "supportsHighSpeed": false,
+      "supportsQcfaTag": false,
+      "qtiQcfaValue": -1,
+      "jpegSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "rawSizes": [
+        "4032x3024"
+      ],
+      "videoSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "previewSizes": [
+        "1920x1440",
+        "1920x1080",
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720"
+      ],
+      "qcfaMaxJpeg": "none",
+      "xiaomiMaxJpeg": "none",
+      "xiaomiSrMaxJpeg": "none",
+      "isoRange": "[100, 1600]",
+      "exposureRangeNs": "[0, 693279730]"
+    },
+    {
+      "id": "8",
+      "listedInIdList": true,
+      "roleId": 62,
+      "vendorRoleIds": [],
+      "logicalCameraType": 2,
+      "lensKind": "LOGICAL_SAT",
+      "hardwareLevel": "LEVEL_3",
+      "sensorOrientation": 90,
+      "focalMm": 6.74,
+      "aperture": 1.69,
+      "pixelArray": "6016x4512",
+      "activeArray": "6016x4512",
+      "maxJpeg": "4032x3024",
+      "maxDigitalZoom": 50,
+      "zoomRatioRange": "[1.0, 50.0]",
+      "dfovDeg": 83.50303,
+      "equiv35mm": 24.236784,
+      "minFocusDistance": 10,
+      "availableAfModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableVideoStabModes": [
+        0,
+        1
+      ],
+      "availableControlModes": [
+        0,
+        1,
+        2
+      ],
+      "availableEdgeModes": [
+        1,
+        2,
+        0,
+        3
+      ],
+      "availableNoiseReductionModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableFpsRanges": [
+        "[3, 10]",
+        "[10, 10]",
+        "[15, 15]",
+        "[30, 30]",
+        "[8, 30]"
+      ],
+      "aeCompRange": "[-24, 24]",
+      "aeCompStep": 0.16666667,
+      "maxOutputStreamsRawProcStall": "1\/3\/2",
+      "hasOis": true,
+      "hasFlash": true,
+      "supportsRaw": true,
+      "supportsHighSpeed": false,
+      "supportsQcfaTag": true,
+      "qtiQcfaValue": 1,
+      "jpegSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "rawSizes": [
+        "6016x4512",
+        "5184x3880"
+      ],
+      "videoSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "previewSizes": [
+        "1920x1440",
+        "1920x1080",
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720"
+      ],
+      "qcfaMaxJpeg": "12032x9024",
+      "xiaomiMaxJpeg": "none",
+      "xiaomiSrMaxJpeg": "none",
+      "isoRange": "[100, 3200]",
+      "exposureRangeNs": "[84120, 32000980320]"
+    },
+    {
+      "id": "9",
+      "listedInIdList": true,
+      "roleId": 63,
+      "vendorRoleIds": [],
+      "logicalCameraType": 1,
+      "lensKind": "LOGICAL_BOKEH",
+      "hardwareLevel": "LEVEL_3",
+      "sensorOrientation": 90,
+      "focalMm": 6.74,
+      "aperture": 1.69,
+      "pixelArray": "6016x4512",
+      "activeArray": "6016x4512",
+      "maxJpeg": "4032x3024",
+      "maxDigitalZoom": 10,
+      "zoomRatioRange": "[1.0, 10.0]",
+      "dfovDeg": 83.50303,
+      "equiv35mm": 24.236784,
+      "minFocusDistance": 10,
+      "availableAfModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableVideoStabModes": [
+        0,
+        1
+      ],
+      "availableControlModes": [
+        0,
+        1,
+        2
+      ],
+      "availableEdgeModes": [
+        1,
+        2,
+        0,
+        3
+      ],
+      "availableNoiseReductionModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableFpsRanges": [
+        "[3, 10]",
+        "[10, 10]",
+        "[15, 15]",
+        "[30, 30]",
+        "[8, 30]"
+      ],
+      "aeCompRange": "[-24, 24]",
+      "aeCompStep": 0.16666667,
+      "maxOutputStreamsRawProcStall": "1\/3\/2",
+      "hasOis": true,
+      "hasFlash": true,
+      "supportsRaw": true,
+      "supportsHighSpeed": false,
+      "supportsQcfaTag": true,
+      "qtiQcfaValue": 1,
+      "jpegSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "rawSizes": [
+        "6016x4512"
+      ],
+      "videoSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "previewSizes": [
+        "1920x1440",
+        "1920x1080",
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720"
+      ],
+      "qcfaMaxJpeg": "12032x9024",
+      "xiaomiMaxJpeg": "none",
+      "xiaomiSrMaxJpeg": "none",
+      "isoRange": "[100, 3200]",
+      "exposureRangeNs": "[84120, 32000980320]"
+    },
+    {
+      "id": "10",
+      "listedInIdList": true,
+      "roleId": 120,
+      "vendorRoleIds": [],
+      "logicalCameraType": 2,
+      "lensKind": "LOGICAL_SAT",
+      "hardwareLevel": "LEVEL_3",
+      "sensorOrientation": 90,
+      "focalMm": 6.74,
+      "aperture": 1.69,
+      "pixelArray": "6016x4512",
+      "activeArray": "6016x4512",
+      "maxJpeg": "4032x3024",
+      "maxDigitalZoom": 50,
+      "zoomRatioRange": "[1.0, 50.0]",
+      "dfovDeg": 83.50303,
+      "equiv35mm": 24.236784,
+      "minFocusDistance": 10,
+      "availableAfModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableVideoStabModes": [
+        0,
+        1
+      ],
+      "availableControlModes": [
+        0,
+        1,
+        2
+      ],
+      "availableEdgeModes": [
+        1,
+        2,
+        0,
+        3
+      ],
+      "availableNoiseReductionModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableFpsRanges": [
+        "[3, 10]",
+        "[10, 10]",
+        "[15, 15]",
+        "[30, 30]",
+        "[8, 30]"
+      ],
+      "aeCompRange": "[-24, 24]",
+      "aeCompStep": 0.16666667,
+      "maxOutputStreamsRawProcStall": "1\/3\/2",
+      "hasOis": true,
+      "hasFlash": true,
+      "supportsRaw": true,
+      "supportsHighSpeed": false,
+      "supportsQcfaTag": true,
+      "qtiQcfaValue": 1,
+      "jpegSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "rawSizes": [
+        "6016x4512",
+        "5184x3880",
+        "4032x3024"
+      ],
+      "videoSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "previewSizes": [
+        "1920x1440",
+        "1920x1080",
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720"
+      ],
+      "qcfaMaxJpeg": "12032x9024",
+      "xiaomiMaxJpeg": "none",
+      "xiaomiSrMaxJpeg": "none",
+      "isoRange": "[100, 3200]",
+      "exposureRangeNs": "[84120, 32000980320]"
+    },
+    {
+      "id": "11",
+      "listedInIdList": true,
+      "roleId": 180,
+      "vendorRoleIds": [],
+      "logicalCameraType": 2,
+      "lensKind": "LOGICAL_SAT",
+      "hardwareLevel": "LEVEL_3",
+      "sensorOrientation": 90,
+      "focalMm": 6.74,
+      "aperture": 1.69,
+      "pixelArray": "6016x4512",
+      "activeArray": "6016x4512",
+      "maxJpeg": "4032x3024",
+      "maxDigitalZoom": 50,
+      "zoomRatioRange": "[1.0, 50.0]",
+      "dfovDeg": 83.50303,
+      "equiv35mm": 24.236784,
+      "minFocusDistance": 10,
+      "availableAfModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableVideoStabModes": [
+        0,
+        1
+      ],
+      "availableControlModes": [
+        0,
+        1,
+        2
+      ],
+      "availableEdgeModes": [
+        1,
+        2,
+        0,
+        3
+      ],
+      "availableNoiseReductionModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableFpsRanges": [
+        "[3, 10]",
+        "[10, 10]",
+        "[15, 15]",
+        "[30, 30]",
+        "[8, 30]"
+      ],
+      "aeCompRange": "[-24, 24]",
+      "aeCompStep": 0.16666667,
+      "maxOutputStreamsRawProcStall": "1\/3\/2",
+      "hasOis": true,
+      "hasFlash": true,
+      "supportsRaw": true,
+      "supportsHighSpeed": false,
+      "supportsQcfaTag": true,
+      "qtiQcfaValue": 1,
+      "jpegSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "rawSizes": [
+        "6016x4512",
+        "5184x3880",
+        "4032x3024",
+        "3264x2448"
+      ],
+      "videoSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "previewSizes": [
+        "1920x1440",
+        "1920x1080",
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720"
+      ],
+      "qcfaMaxJpeg": "12032x9024",
+      "xiaomiMaxJpeg": "none",
+      "xiaomiSrMaxJpeg": "none",
+      "isoRange": "[100, 3200]",
+      "exposureRangeNs": "[84120, 32000980320]"
+    },
+    {
+      "id": "12",
+      "listedInIdList": true,
+      "roleId": 100,
+      "vendorRoleIds": [],
+      "logicalCameraType": 6,
+      "lensKind": "LOGICAL_VIRTUAL",
+      "hardwareLevel": "LEVEL_3",
+      "sensorOrientation": 90,
+      "focalMm": 6.74,
+      "aperture": 1.69,
+      "pixelArray": "6016x4512",
+      "activeArray": "6016x4512",
+      "maxJpeg": "4032x3024",
+      "maxDigitalZoom": 50,
+      "zoomRatioRange": "[1.0, 50.0]",
+      "dfovDeg": 83.50303,
+      "equiv35mm": 24.236784,
+      "minFocusDistance": 10,
+      "availableAfModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableVideoStabModes": [
+        0,
+        1
+      ],
+      "availableControlModes": [
+        0,
+        1,
+        2
+      ],
+      "availableEdgeModes": [
+        1,
+        2,
+        0,
+        3
+      ],
+      "availableNoiseReductionModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableFpsRanges": [
+        "[3, 10]",
+        "[10, 10]",
+        "[15, 15]",
+        "[30, 30]",
+        "[8, 30]"
+      ],
+      "aeCompRange": "[-24, 24]",
+      "aeCompStep": 0.16666667,
+      "maxOutputStreamsRawProcStall": "1\/3\/2",
+      "hasOis": true,
+      "hasFlash": true,
+      "supportsRaw": true,
+      "supportsHighSpeed": false,
+      "supportsQcfaTag": true,
+      "qtiQcfaValue": 1,
+      "jpegSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "rawSizes": [
+        "6016x4512"
+      ],
+      "videoSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "previewSizes": [
+        "1920x1440",
+        "1920x1080",
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720"
+      ],
+      "qcfaMaxJpeg": "12032x9024",
+      "xiaomiMaxJpeg": "none",
+      "xiaomiSrMaxJpeg": "none",
+      "isoRange": "[100, 3200]",
+      "exposureRangeNs": "[84120, 32000980320]"
+    },
+    {
+      "id": "13",
+      "listedInIdList": true,
+      "roleId": 101,
+      "vendorRoleIds": [],
+      "logicalCameraType": 6,
+      "lensKind": "LOGICAL_VIRTUAL",
+      "hardwareLevel": "LEVEL_3",
+      "sensorOrientation": 270,
+      "focalMm": 3.85,
+      "aperture": 2,
+      "pixelArray": "3280x2464",
+      "activeArray": "3280x2464",
+      "maxJpeg": "3280x2464",
+      "maxDigitalZoom": 50,
+      "zoomRatioRange": "[1.0, 50.0]",
+      "dfovDeg": 80.89167,
+      "equiv35mm": 25.377892,
+      "minFocusDistance": 0,
+      "availableAfModes": [
+        0
+      ],
+      "availableVideoStabModes": [
+        0,
+        1
+      ],
+      "availableControlModes": [
+        0,
+        1,
+        2
+      ],
+      "availableEdgeModes": [
+        1,
+        2,
+        0,
+        3
+      ],
+      "availableNoiseReductionModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableFpsRanges": [
+        "[15, 15]",
+        "[30, 30]",
+        "[8, 30]"
+      ],
+      "aeCompRange": "[-24, 24]",
+      "aeCompStep": 0.16666667,
+      "maxOutputStreamsRawProcStall": "1\/3\/2",
+      "hasOis": false,
+      "hasFlash": false,
+      "supportsRaw": true,
+      "supportsHighSpeed": false,
+      "supportsQcfaTag": true,
+      "qtiQcfaValue": 1,
+      "jpegSizes": [
+        "3280x2464",
+        "3264x2448",
+        "3008x2256",
+        "3008x1692",
+        "3008x1388",
+        "1920x1440"
+      ],
+      "rawSizes": [
+        "3280x2464"
+      ],
+      "videoSizes": [
+        "3280x2464",
+        "3264x2448",
+        "3008x2256",
+        "3008x1692",
+        "3008x1388",
+        "1920x1440"
+      ],
+      "previewSizes": [
+        "1920x1440",
+        "1920x1080",
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720"
+      ],
+      "qcfaMaxJpeg": "6560x4920",
+      "xiaomiMaxJpeg": "none",
+      "xiaomiSrMaxJpeg": "none",
+      "isoRange": "[100, 3200]",
+      "exposureRangeNs": "[72288, 359536416]"
+    },
+    {
+      "id": "14",
+      "listedInIdList": true,
+      "roleId": 102,
+      "vendorRoleIds": [],
+      "logicalCameraType": 6,
+      "lensKind": "LOGICAL_VIRTUAL",
+      "hardwareLevel": "LEVEL_3",
+      "sensorOrientation": 90,
+      "focalMm": 6.74,
+      "aperture": 1.69,
+      "pixelArray": "6016x4512",
+      "activeArray": "6016x4512",
+      "maxJpeg": "4032x3024",
+      "maxDigitalZoom": 50,
+      "zoomRatioRange": "[1.0, 50.0]",
+      "dfovDeg": 83.50303,
+      "equiv35mm": 24.236784,
+      "minFocusDistance": 10,
+      "availableAfModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableVideoStabModes": [
+        0,
+        1
+      ],
+      "availableControlModes": [
+        0,
+        1,
+        2
+      ],
+      "availableEdgeModes": [
+        1,
+        2,
+        0,
+        3
+      ],
+      "availableNoiseReductionModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableFpsRanges": [
+        "[3, 10]",
+        "[10, 10]",
+        "[15, 15]",
+        "[30, 30]",
+        "[8, 30]"
+      ],
+      "aeCompRange": "[-24, 24]",
+      "aeCompStep": 0.16666667,
+      "maxOutputStreamsRawProcStall": "1\/3\/2",
+      "hasOis": true,
+      "hasFlash": true,
+      "supportsRaw": true,
+      "supportsHighSpeed": false,
+      "supportsQcfaTag": true,
+      "qtiQcfaValue": 1,
+      "jpegSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "rawSizes": [
+        "6016x4512",
+        "5184x3880"
+      ],
+      "videoSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "previewSizes": [
+        "1920x1440",
+        "1920x1080",
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720"
+      ],
+      "qcfaMaxJpeg": "12032x9024",
+      "xiaomiMaxJpeg": "none",
+      "xiaomiSrMaxJpeg": "none",
+      "isoRange": "[100, 3200]",
+      "exposureRangeNs": "[84120, 32000980320]"
+    }
+  ],
+  "acceptedSessionTypes": [
+    32769,
+    32772,
+    32775
+  ],
+  "rejectedSessionTypes": [
+    32781,
+    36864,
+    36866
+  ],
+  "acceptedSessionPairs": [
+    "0:32769",
+    "0:32775",
+    "2:32769",
+    "2:32772",
+    "3:32769",
+    "3:32772",
+    "5:32769",
+    "5:32772"
+  ],
+  "rejectedSessionPairs": [
+    "6:36866",
+    "7:36864",
+    "8:32781"
+  ],
+  "vendorTagStats": [
+    {
+      "kind": "CHAR",
+      "name": "com.xiaomi.cameraid.role.cameraId",
+      "ok": 15,
+      "miss": 0,
+      "fail": 0,
+      "lastValue": "102"
+    },
+    {
+      "kind": "CHAR",
+      "name": "com.xiaomi.cameraid.role.cameraIds",
+      "ok": 0,
+      "miss": 15,
+      "fail": 0
+    },
+    {
+      "kind": "CHAR",
+      "name": "com.xiaomi.qcfa.supported",
+      "ok": 0,
+      "miss": 15,
+      "fail": 0
+    },
+    {
+      "kind": "CHAR",
+      "name": "com.xiaomi.scaler.availableStreamConfigurations",
+      "ok": 0,
+      "miss": 15,
+      "fail": 0
+    },
+    {
+      "kind": "CHAR",
+      "name": "com.xiaomi.scaler.availableSuperResolutionStreamConfigurations",
+      "ok": 0,
+      "miss": 15,
+      "fail": 0
+    },
+    {
+      "kind": "CHAR",
+      "name": "org.codeaurora.qcamera3.logicalCameraType.logical_camera_type",
+      "ok": 15,
+      "miss": 0,
+      "fail": 0,
+      "lastValue": "6"
+    },
+    {
+      "kind": "CHAR",
+      "name": "org.codeaurora.qcamera3.quadra_cfa.availableStreamConfigurations",
+      "ok": 10,
+      "miss": 5,
+      "fail": 0,
+      "lastValue": "33,12032,9024,0,35,12032,9024,0,35,12032,9024,1"
+    },
+    {
+      "kind": "CHAR",
+      "name": "org.codeaurora.qcamera3.quadra_cfa.is_qcfa_sensor",
+      "ok": 10,
+      "miss": 5,
+      "fail": 0,
+      "lastValue": "1"
+    },
+    {
+      "kind": "REQ",
+      "name": "xiaomi.colorenhancement.enabled",
+      "ok": 1,
+      "miss": 0,
+      "fail": 0,
+      "lastValue": "false"
+    },
+    {
+      "kind": "REQ",
+      "name": "xiaomi.distortion.ultraWideDistortionEnable",
+      "ok": 2,
+      "miss": 0,
+      "fail": 0,
+      "lastValue": "true"
+    },
+    {
+      "kind": "REQ",
+      "name": "xiaomi.hdr.enabled",
+      "ok": 11,
+      "miss": 0,
+      "fail": 0,
+      "lastValue": "false"
+    },
+    {
+      "kind": "REQ",
+      "name": "xiaomi.hdr.hdrChecker.enabled",
+      "ok": 11,
+      "miss": 0,
+      "fail": 0,
+      "lastValue": "true"
+    },
+    {
+      "kind": "REQ",
+      "name": "xiaomi.remosaic.enabled",
+      "ok": 2,
+      "miss": 0,
+      "fail": 0,
+      "lastValue": "true"
+    },
+    {
+      "kind": "REQ",
+      "name": "xiaomi.superResolution.enabled",
+      "ok": 2,
+      "miss": 0,
+      "fail": 0,
+      "lastValue": "true"
+    },
+    {
+      "kind": "RES",
+      "name": "xiaomi.hdr.hdrDetected",
+      "ok": 238,
+      "miss": 251,
+      "fail": 0,
+      "lastValue": "1"
+    }
+  ],
+  "recentLogs": [
+    {
+      "mode": "ULTRA_108MP",
+      "cameraId": "0",
+      "requestedSessionType": 32775,
+      "actualSessionType": 32775,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798735494589
+    },
+    {
+      "mode": "PHOTO",
+      "cameraId": "3",
+      "requestedSessionType": 32769,
+      "actualSessionType": 32769,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798735493571
+    },
+    {
+      "mode": "PORTRAIT",
+      "cameraId": "2",
+      "requestedSessionType": 32769,
+      "actualSessionType": 32769,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798735493259
+    },
+    {
+      "mode": "PORTRAIT",
+      "cameraId": "7",
+      "requestedSessionType": 36864,
+      "actualSessionType": 0,
+      "status": "ERROR",
+      "detail": "onConfigureFailed (sessionType=0, mode=PORTRAIT)",
+      "timestampMs": 1798735492623
+    },
+    {
+      "mode": "PORTRAIT",
+      "cameraId": "7",
+      "requestedSessionType": 36864,
+      "actualSessionType": 0,
+      "status": "FALLBACK",
+      "detail": "onConfigureFailed (sessionType=36864, mode=PORTRAIT)",
+      "timestampMs": 1798735492619
+    },
+    {
+      "mode": "ULTRA_108MP",
+      "cameraId": "0",
+      "requestedSessionType": 32775,
+      "actualSessionType": 32775,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798735480715
+    },
+    {
+      "mode": "VIDEO",
+      "cameraId": "5",
+      "requestedSessionType": 32772,
+      "actualSessionType": 32772,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798735479225
+    },
+    {
+      "mode": "FILTERS",
+      "cameraId": "5",
+      "requestedSessionType": 32769,
+      "actualSessionType": 32769,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798735477510
+    },
+    {
+      "mode": "VIDEO",
+      "cameraId": "5",
+      "requestedSessionType": 32772,
+      "actualSessionType": 32772,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798735475949
+    },
+    {
+      "mode": "VIDEO",
+      "cameraId": "2",
+      "requestedSessionType": 32772,
+      "actualSessionType": 32772,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798735473069
+    },
+    {
+      "mode": "VIDEO",
+      "cameraId": "3",
+      "requestedSessionType": 32772,
+      "actualSessionType": 32772,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798735469098
+    },
+    {
+      "mode": "VIDEO",
+      "cameraId": "5",
+      "requestedSessionType": 32772,
+      "actualSessionType": 32772,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798735466161
+    },
+    {
+      "mode": "VIDEO",
+      "cameraId": "8",
+      "requestedSessionType": 32781,
+      "actualSessionType": 0,
+      "status": "ERROR",
+      "detail": "onConfigureFailed (sessionType=0, mode=VIDEO)",
+      "timestampMs": 1798735465524
+    },
+    {
+      "mode": "VIDEO",
+      "cameraId": "8",
+      "requestedSessionType": 32781,
+      "actualSessionType": 0,
+      "status": "FALLBACK",
+      "detail": "onConfigureFailed (sessionType=32781, mode=VIDEO)",
+      "timestampMs": 1798735465522
+    },
+    {
+      "mode": "PHOTO",
+      "cameraId": "5",
+      "requestedSessionType": 32769,
+      "actualSessionType": 32769,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798735451565
+    },
+    {
+      "mode": "PHOTO",
+      "cameraId": "0",
+      "requestedSessionType": 32769,
+      "actualSessionType": 32769,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798735447446
+    },
+    {
+      "mode": "PHOTO",
+      "cameraId": "6",
+      "requestedSessionType": 36866,
+      "actualSessionType": 0,
+      "status": "ERROR",
+      "detail": "onConfigureFailed (sessionType=0, mode=PHOTO)",
+      "timestampMs": 1798735446979
+    },
+    {
+      "mode": "PHOTO",
+      "cameraId": "6",
+      "requestedSessionType": 36866,
+      "actualSessionType": 0,
+      "status": "FALLBACK",
+      "detail": "onConfigureFailed (sessionType=36866, mode=PHOTO)",
+      "timestampMs": 1798735446968
+    }
+  ],
+  "diagEvents": [
+    {
+      "ts": 1798735500464,
+      "level": "ERROR",
+      "category": "CAMERA",
+      "message": "openCamera threw for ID 3",
+      "detail": "java.lang.IllegalArgumentException: getCameraCharacteristics:1402: Unable to retrieve camera characteristics for unknown device 3: No such file or directory (-2)\n\tat android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:66)\n\tat android.hardware.camera2.CameraManager.getCameraCharacteristics(CameraManager.java:767)\n\tat android.hardware.camera2.CameraManager.getCameraCharacteristics(CameraManager.java:715)\n\tat android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1075)\n\tat android.hardware.camera2.CameraManager.openCameraImpl(CameraManager.java:1488)\n\tat android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1240)\n\tat com.tucana.camera.core.TucanaCameraController.openSpecificCamera(TucanaCameraController.kt:456)\n\tat com.tucana.camera.core.TucanaCameraController.openCameraForCurrentState(TucanaCameraController.kt:404)\n\tat com.tucana.camera.core.TucanaCameraController.setMode(TucanaCameraController.kt:169)\n\tat com.tucana.camera.ui.CameraScreenKt$CameraScreen$1$1$8$1.invoke(CameraScreen.kt:223)\n\tat com.tucana.camera.ui.CameraScreenKt$CameraScreen$1$1$8$1.invoke(CameraScreen.kt:223)\n\tat com.tucana.camera.ui.CameraScreenKt.ModeCarousel$lambda$107$lambda$106$lambda$105$lambda$104(CameraScreen.kt:703)\n\tat com.tucana.camera.ui.CameraScreenKt.$r8$lambda$v6h5AJ_8m450veAG1btmNQgXezU(Unknown Source:0)\n\tat com.tucana.camera.ui.CameraScreenKt$$ExternalSyntheticLambda34.invoke(D8$$SyntheticClass:0)\n\tat androidx.compose.foundation.ClickableNode$clickPointerInput$3.invoke-k-4lQ0M(Clickable.kt:639)\n\tat androidx.comp"
+    },
+    {
+      "ts": 1798735500452,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 3",
+      "detail": "mode=FILTERS req=32769"
+    },
+    {
+      "ts": 1798735499900,
+      "level": "ERROR",
+      "category": "CAMERA",
+      "message": "openCamera threw for ID 3",
+      "detail": "java.lang.IllegalArgumentException: getCameraCharacteristics:1402: Unable to retrieve camera characteristics for unknown device 3: No such file or directory (-2)\n\tat android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:66)\n\tat android.hardware.camera2.CameraManager.getCameraCharacteristics(CameraManager.java:767)\n\tat android.hardware.camera2.CameraManager.getCameraCharacteristics(CameraManager.java:715)\n\tat android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1075)\n\tat android.hardware.camera2.CameraManager.openCameraImpl(CameraManager.java:1488)\n\tat android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1240)\n\tat com.tucana.camera.core.TucanaCameraController.openSpecificCamera(TucanaCameraController.kt:456)\n\tat com.tucana.camera.core.TucanaCameraController.openCameraForCurrentState(TucanaCameraController.kt:404)\n\tat com.tucana.camera.core.TucanaCameraController.setMode(TucanaCameraController.kt:169)\n\tat com.tucana.camera.ui.CameraScreenKt$CameraScreen$1$1$8$1.invoke(CameraScreen.kt:223)\n\tat com.tucana.camera.ui.CameraScreenKt$CameraScreen$1$1$8$1.invoke(CameraScreen.kt:223)\n\tat com.tucana.camera.ui.CameraScreenKt.ModeCarousel$lambda$107$lambda$106$lambda$105$lambda$104(CameraScreen.kt:703)\n\tat com.tucana.camera.ui.CameraScreenKt.$r8$lambda$v6h5AJ_8m450veAG1btmNQgXezU(Unknown Source:0)\n\tat com.tucana.camera.ui.CameraScreenKt$$ExternalSyntheticLambda34.invoke(D8$$SyntheticClass:0)\n\tat androidx.compose.foundation.ClickableNode$clickPointerInput$3.invoke-k-4lQ0M(Clickable.kt:639)\n\tat androidx.comp"
+    },
+    {
+      "ts": 1798735499892,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 3",
+      "detail": "mode=NIGHT req=32778"
+    },
+    {
+      "ts": 1798735499437,
+      "level": "ERROR",
+      "category": "CAMERA",
+      "message": "openCamera threw for ID 3",
+      "detail": "java.lang.IllegalArgumentException: getCameraCharacteristics:1402: Unable to retrieve camera characteristics for unknown device 3: No such file or directory (-2)\n\tat android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:66)\n\tat android.hardware.camera2.CameraManager.getCameraCharacteristics(CameraManager.java:767)\n\tat android.hardware.camera2.CameraManager.getCameraCharacteristics(CameraManager.java:715)\n\tat android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1075)\n\tat android.hardware.camera2.CameraManager.openCameraImpl(CameraManager.java:1488)\n\tat android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1240)\n\tat com.tucana.camera.core.TucanaCameraController.openSpecificCamera(TucanaCameraController.kt:456)\n\tat com.tucana.camera.core.TucanaCameraController.openCameraForCurrentState(TucanaCameraController.kt:404)\n\tat com.tucana.camera.core.TucanaCameraController.setMode(TucanaCameraController.kt:169)\n\tat com.tucana.camera.ui.CameraScreenKt$CameraScreen$1$1$8$1.invoke(CameraScreen.kt:223)\n\tat com.tucana.camera.ui.CameraScreenKt$CameraScreen$1$1$8$1.invoke(CameraScreen.kt:223)\n\tat com.tucana.camera.ui.CameraScreenKt.ModeCarousel$lambda$107$lambda$106$lambda$105$lambda$104(CameraScreen.kt:703)\n\tat com.tucana.camera.ui.CameraScreenKt.$r8$lambda$v6h5AJ_8m450veAG1btmNQgXezU(Unknown Source:0)\n\tat com.tucana.camera.ui.CameraScreenKt$$ExternalSyntheticLambda34.invoke(D8$$SyntheticClass:0)\n\tat androidx.compose.foundation.ClickableNode$clickPointerInput$3.invoke-k-4lQ0M(Clickable.kt:639)\n\tat androidx.comp"
+    },
+    {
+      "ts": 1798735499426,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 3",
+      "detail": "mode=PRO req=32771"
+    },
+    {
+      "ts": 1798735499137,
+      "level": "ERROR",
+      "category": "CAMERA",
+      "message": "openCamera threw for ID 2",
+      "detail": "java.lang.IllegalArgumentException: getCameraCharacteristics:1402: Unable to retrieve camera characteristics for unknown device 2: No such file or directory (-2)\n\tat android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:66)\n\tat android.hardware.camera2.CameraManager.getCameraCharacteristics(CameraManager.java:767)\n\tat android.hardware.camera2.CameraManager.getCameraCharacteristics(CameraManager.java:715)\n\tat android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1075)\n\tat android.hardware.camera2.CameraManager.openCameraImpl(CameraManager.java:1488)\n\tat android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1240)\n\tat com.tucana.camera.core.TucanaCameraController.openSpecificCamera(TucanaCameraController.kt:456)\n\tat com.tucana.camera.core.TucanaCameraController.openCameraForCurrentState(TucanaCameraController.kt:404)\n\tat com.tucana.camera.core.TucanaCameraController.setMode(TucanaCameraController.kt:169)\n\tat com.tucana.camera.ui.CameraScreenKt$CameraScreen$1$1$8$1.invoke(CameraScreen.kt:223)\n\tat com.tucana.camera.ui.CameraScreenKt$CameraScreen$1$1$8$1.invoke(CameraScreen.kt:223)\n\tat com.tucana.camera.ui.CameraScreenKt.ModeCarousel$lambda$107$lambda$106$lambda$105$lambda$104(CameraScreen.kt:703)\n\tat com.tucana.camera.ui.CameraScreenKt.$r8$lambda$v6h5AJ_8m450veAG1btmNQgXezU(Unknown Source:0)\n\tat com.tucana.camera.ui.CameraScreenKt$$ExternalSyntheticLambda34.invoke(D8$$SyntheticClass:0)\n\tat androidx.compose.foundation.ClickableNode$clickPointerInput$3.invoke-k-4lQ0M(Clickable.kt:639)\n\tat androidx.comp"
+    },
+    {
+      "ts": 1798735499130,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 2",
+      "detail": "mode=PORTRAIT req=32769"
+    },
+    {
+      "ts": 1798735498335,
+      "level": "ERROR",
+      "category": "CAMERA",
+      "message": "openCamera threw for ID 3",
+      "detail": "java.lang.IllegalArgumentException: getCameraCharacteristics:1402: Unable to retrieve camera characteristics for unknown device 3: No such file or directory (-2)\n\tat android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:66)\n\tat android.hardware.camera2.CameraManager.getCameraCharacteristics(CameraManager.java:767)\n\tat android.hardware.camera2.CameraManager.getCameraCharacteristics(CameraManager.java:715)\n\tat android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1075)\n\tat android.hardware.camera2.CameraManager.openCameraImpl(CameraManager.java:1488)\n\tat android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1240)\n\tat com.tucana.camera.core.TucanaCameraController.openSpecificCamera(TucanaCameraController.kt:456)\n\tat com.tucana.camera.core.TucanaCameraController.openCameraForCurrentState(TucanaCameraController.kt:404)\n\tat com.tucana.camera.core.TucanaCameraController.setMode(TucanaCameraController.kt:169)\n\tat com.tucana.camera.ui.CameraScreenKt$CameraScreen$1$1$8$1.invoke(CameraScreen.kt:223)\n\tat com.tucana.camera.ui.CameraScreenKt$CameraScreen$1$1$8$1.invoke(CameraScreen.kt:223)\n\tat com.tucana.camera.ui.CameraScreenKt.ModeCarousel$lambda$107$lambda$106$lambda$105$lambda$104(CameraScreen.kt:703)\n\tat com.tucana.camera.ui.CameraScreenKt.$r8$lambda$v6h5AJ_8m450veAG1btmNQgXezU(Unknown Source:0)\n\tat com.tucana.camera.ui.CameraScreenKt$$ExternalSyntheticLambda34.invoke(D8$$SyntheticClass:0)\n\tat androidx.compose.foundation.ClickableNode$clickPointerInput$3.invoke-k-4lQ0M(Clickable.kt:639)\n\tat androidx.comp"
+    },
+    {
+      "ts": 1798735498323,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 3",
+      "detail": "mode=PHOTO req=32769"
+    },
+    {
+      "ts": 1798735497206,
+      "level": "ERROR",
+      "category": "CAMERA",
+      "message": "openCamera threw for ID 3",
+      "detail": "java.lang.IllegalArgumentException: getCameraCharacteristics:1402: Unable to retrieve camera characteristics for unknown device 3: No such file or directory (-2)\n\tat android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:66)\n\tat android.hardware.camera2.CameraManager.getCameraCharacteristics(CameraManager.java:767)\n\tat android.hardware.camera2.CameraManager.getCameraCharacteristics(CameraManager.java:715)\n\tat android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1075)\n\tat android.hardware.camera2.CameraManager.openCameraImpl(CameraManager.java:1488)\n\tat android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1240)\n\tat com.tucana.camera.core.TucanaCameraController.openSpecificCamera(TucanaCameraController.kt:456)\n\tat com.tucana.camera.core.TucanaCameraController.access$openSpecificCamera(TucanaCameraController.kt:48)\n\tat com.tucana.camera.core.TucanaCameraController$updateZoom$3.invokeSuspend(TucanaCameraController.kt:234)\n\tat kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:33)\n\tat kotlinx.coroutines.DispatchedTaskKt.resume(DispatchedTask.kt:221)\n\tat kotlinx.coroutines.DispatchedTaskKt.dispatch(DispatchedTask.kt:154)\n\tat kotlinx.coroutines.CancellableContinuationImpl.dispatchResume(CancellableContinuationImpl.kt:470)\n\tat kotlinx.coroutines.CancellableContinuationImpl.resumeImpl$kotlinx_coroutines_core(CancellableContinuationImpl.kt:504)\n\tat kotlinx.coroutines.CancellableContinuationImpl.resumeImpl$kotlinx_coroutines_core$default(CancellableContinuationImpl.kt:493)\n"
+    },
+    {
+      "ts": 1798735497197,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 3",
+      "detail": "mode=PORTRAIT req=32769"
+    },
+    {
+      "ts": 1798735496737,
+      "level": "ERROR",
+      "category": "CAMERA",
+      "message": "openCamera threw for ID 2",
+      "detail": "java.lang.IllegalArgumentException: getCameraCharacteristics:1402: Unable to retrieve camera characteristics for unknown device 2: No such file or directory (-2)\n\tat android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:66)\n\tat android.hardware.camera2.CameraManager.getCameraCharacteristics(CameraManager.java:767)\n\tat android.hardware.camera2.CameraManager.getCameraCharacteristics(CameraManager.java:715)\n\tat android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1075)\n\tat android.hardware.camera2.CameraManager.openCameraImpl(CameraManager.java:1488)\n\tat android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1240)\n\tat com.tucana.camera.core.TucanaCameraController.openSpecificCamera(TucanaCameraController.kt:456)\n\tat com.tucana.camera.core.TucanaCameraController.openCameraForCurrentState(TucanaCameraController.kt:404)\n\tat com.tucana.camera.core.TucanaCameraController.setMode(TucanaCameraController.kt:169)\n\tat com.tucana.camera.ui.CameraScreenKt$CameraScreen$1$1$8$1.invoke(CameraScreen.kt:223)\n\tat com.tucana.camera.ui.CameraScreenKt$CameraScreen$1$1$8$1.invoke(CameraScreen.kt:223)\n\tat com.tucana.camera.ui.CameraScreenKt.ModeCarousel$lambda$107$lambda$106$lambda$105$lambda$104(CameraScreen.kt:703)\n\tat com.tucana.camera.ui.CameraScreenKt.$r8$lambda$v6h5AJ_8m450veAG1btmNQgXezU(Unknown Source:0)\n\tat com.tucana.camera.ui.CameraScreenKt$$ExternalSyntheticLambda34.invoke(D8$$SyntheticClass:0)\n\tat androidx.compose.foundation.ClickableNode$clickPointerInput$3.invoke-k-4lQ0M(Clickable.kt:639)\n\tat androidx.comp"
+    },
+    {
+      "ts": 1798735496730,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 2",
+      "detail": "mode=PORTRAIT req=32769"
+    },
+    {
+      "ts": 1798735494589,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] ULTRA_108MP ID=0 req=32775 -> 32775",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798735494588,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 0 type=32775 (ULTRA_108MP)",
+      "detail": "213ms · surfaces=2"
+    },
+    {
+      "ts": 1798735494366,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 0"
+    },
+    {
+      "ts": 1798735494338,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 0",
+      "detail": "mode=ULTRA_108MP req=32775"
+    },
+    {
+      "ts": 1798735493571,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] PHOTO ID=3 req=32769 -> 32769",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798735493570,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 3 type=32769 (PHOTO)",
+      "detail": "202ms · surfaces=2"
+    },
+    {
+      "ts": 1798735493361,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 3"
+    },
+    {
+      "ts": 1798735493339,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 3",
+      "detail": "mode=PHOTO req=32769"
+    },
+    {
+      "ts": 1798735493259,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] PORTRAIT ID=2 req=32769 -> 32769",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798735493258,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 2 type=32769 (PORTRAIT)",
+      "detail": "439ms · surfaces=2"
+    },
+    {
+      "ts": 1798735492814,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 2"
+    },
+    {
+      "ts": 1798735492793,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 2",
+      "detail": "mode=PORTRAIT req=32769"
+    },
+    {
+      "ts": 1798735492623,
+      "level": "ERROR",
+      "category": "SESSION",
+      "message": "[ERROR] PORTRAIT ID=7 req=36864 -> 0",
+      "detail": "onConfigureFailed (sessionType=0, mode=PORTRAIT)"
+    },
+    {
+      "ts": 1798735492622,
+      "level": "WARN",
+      "category": "SESSION",
+      "message": "ConfigureFailed ID 7 type=0 (PORTRAIT)",
+      "detail": "3ms · surfaces=2"
+    },
+    {
+      "ts": 1798735492619,
+      "level": "WARN",
+      "category": "SESSION",
+      "message": "[FALLBACK] PORTRAIT ID=7 req=36864 -> 0",
+      "detail": "onConfigureFailed (sessionType=36864, mode=PORTRAIT)"
+    },
+    {
+      "ts": 1798735492618,
+      "level": "WARN",
+      "category": "SESSION",
+      "message": "ConfigureFailed ID 7 type=36864 (PORTRAIT)",
+      "detail": "7ms · surfaces=2"
+    },
+    {
+      "ts": 1798735492606,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 7"
+    },
+    {
+      "ts": 1798735492579,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 7",
+      "detail": "mode=PORTRAIT req=36864"
+    },
+    {
+      "ts": 1798735491896,
+      "level": "ERROR",
+      "category": "CAMERA",
+      "message": "openCamera threw for ID 3",
+      "detail": "java.lang.IllegalArgumentException: getCameraCharacteristics:1402: Unable to retrieve camera characteristics for unknown device 3: No such file or directory (-2)\n\tat android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:66)\n\tat android.hardware.camera2.CameraManager.getCameraCharacteristics(CameraManager.java:767)\n\tat android.hardware.camera2.CameraManager.getCameraCharacteristics(CameraManager.java:715)\n\tat android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1075)\n\tat android.hardware.camera2.CameraManager.openCameraImpl(CameraManager.java:1488)\n\tat android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1240)\n\tat com.tucana.camera.core.TucanaCameraController.openSpecificCamera(TucanaCameraController.kt:456)\n\tat com.tucana.camera.core.TucanaCameraController.access$openSpecificCamera(TucanaCameraController.kt:48)\n\tat com.tucana.camera.core.TucanaCameraController$updateZoom$3.invokeSuspend(TucanaCameraController.kt:234)\n\tat kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:33)\n\tat kotlinx.coroutines.DispatchedTaskKt.resume(DispatchedTask.kt:221)\n\tat kotlinx.coroutines.DispatchedTaskKt.dispatch(DispatchedTask.kt:154)\n\tat kotlinx.coroutines.CancellableContinuationImpl.dispatchResume(CancellableContinuationImpl.kt:470)\n\tat kotlinx.coroutines.CancellableContinuationImpl.resumeImpl$kotlinx_coroutines_core(CancellableContinuationImpl.kt:504)\n\tat kotlinx.coroutines.CancellableContinuationImpl.resumeImpl$kotlinx_coroutines_core$default(CancellableContinuationImpl.kt:493)\n"
+    },
+    {
+      "ts": 1798735491883,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 3",
+      "detail": "mode=PRO req=32771"
+    },
+    {
+      "ts": 1798735491002,
+      "level": "ERROR",
+      "category": "CAMERA",
+      "message": "openCamera threw for ID 3",
+      "detail": "java.lang.IllegalArgumentException: getCameraCharacteristics:1402: Unable to retrieve camera characteristics for unknown device 3: No such file or directory (-2)\n\tat android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:66)\n\tat android.hardware.camera2.CameraManager.getCameraCharacteristics(CameraManager.java:767)\n\tat android.hardware.camera2.CameraManager.getCameraCharacteristics(CameraManager.java:715)\n\tat android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1075)\n\tat android.hardware.camera2.CameraManager.openCameraImpl(CameraManager.java:1488)\n\tat android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1240)\n\tat com.tucana.camera.core.TucanaCameraController.openSpecificCamera(TucanaCameraController.kt:456)\n\tat com.tucana.camera.core.TucanaCameraController.access$openSpecificCamera(TucanaCameraController.kt:48)\n\tat com.tucana.camera.core.TucanaCameraController$updateZoom$3.invokeSuspend(TucanaCameraController.kt:234)\n\tat kotlin.coroutines.jvm.internal.BaseContinuationImpl.resumeWith(ContinuationImpl.kt:33)\n\tat kotlinx.coroutines.DispatchedTaskKt.resume(DispatchedTask.kt:221)\n\tat kotlinx.coroutines.DispatchedTaskKt.dispatch(DispatchedTask.kt:154)\n\tat kotlinx.coroutines.CancellableContinuationImpl.dispatchResume(CancellableContinuationImpl.kt:470)\n\tat kotlinx.coroutines.CancellableContinuationImpl.resumeImpl$kotlinx_coroutines_core(CancellableContinuationImpl.kt:504)\n\tat kotlinx.coroutines.CancellableContinuationImpl.resumeImpl$kotlinx_coroutines_core$default(CancellableContinuationImpl.kt:493)\n"
+    },
+    {
+      "ts": 1798735490990,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 3",
+      "detail": "mode=PRO req=32771"
+    },
+    {
+      "ts": 1798735489698,
+      "level": "ERROR",
+      "category": "CAMERA",
+      "message": "openCamera threw for ID 5",
+      "detail": "java.lang.IllegalArgumentException: getCameraCharacteristics:1402: Unable to retrieve camera characteristics for unknown device 5: No such file or directory (-2)\n\tat android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:66)\n\tat android.hardware.camera2.CameraManager.getCameraCharacteristics(CameraManager.java:767)\n\tat android.hardware.camera2.CameraManager.getCameraCharacteristics(CameraManager.java:715)\n\tat android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1075)\n\tat android.hardware.camera2.CameraManager.openCameraImpl(CameraManager.java:1488)\n\tat android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1240)\n\tat com.tucana.camera.core.TucanaCameraController.openSpecificCamera(TucanaCameraController.kt:456)\n\tat com.tucana.camera.core.TucanaCameraController.openCameraForCurrentState(TucanaCameraController.kt:404)\n\tat com.tucana.camera.core.TucanaCameraController.setMode(TucanaCameraController.kt:169)\n\tat com.tucana.camera.ui.CameraScreenKt$CameraScreen$1$1$8$1.invoke(CameraScreen.kt:223)\n\tat com.tucana.camera.ui.CameraScreenKt$CameraScreen$1$1$8$1.invoke(CameraScreen.kt:223)\n\tat com.tucana.camera.ui.CameraScreenKt.ModeCarousel$lambda$107$lambda$106$lambda$105$lambda$104(CameraScreen.kt:703)\n\tat com.tucana.camera.ui.CameraScreenKt.$r8$lambda$v6h5AJ_8m450veAG1btmNQgXezU(Unknown Source:0)\n\tat com.tucana.camera.ui.CameraScreenKt$$ExternalSyntheticLambda34.invoke(D8$$SyntheticClass:0)\n\tat androidx.compose.foundation.ClickableNode$clickPointerInput$3.invoke-k-4lQ0M(Clickable.kt:639)\n\tat androidx.comp"
+    },
+    {
+      "ts": 1798735489691,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 5",
+      "detail": "mode=PRO req=32771"
+    },
+    {
+      "ts": 1798735488843,
+      "level": "ERROR",
+      "category": "CAMERA",
+      "message": "openCamera threw for ID 5",
+      "detail": "java.lang.IllegalArgumentException: getCameraCharacteristics:1402: Unable to retrieve camera characteristics for unknown device 5: No such file or directory (-2)\n\tat android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:66)\n\tat android.hardware.camera2.CameraManager.getCameraCharacteristics(CameraManager.java:767)\n\tat android.hardware.camera2.CameraManager.getCameraCharacteristics(CameraManager.java:715)\n\tat android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1075)\n\tat android.hardware.camera2.CameraManager.openCameraImpl(CameraManager.java:1488)\n\tat android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1240)\n\tat com.tucana.camera.core.TucanaCameraController.openSpecificCamera(TucanaCameraController.kt:456)\n\tat com.tucana.camera.core.TucanaCameraController.openCameraForCurrentState(TucanaCameraController.kt:404)\n\tat com.tucana.camera.core.TucanaCameraController.setMode(TucanaCameraController.kt:169)\n\tat com.tucana.camera.ui.CameraScreenKt$CameraScreen$1$1$8$1.invoke(CameraScreen.kt:223)\n\tat com.tucana.camera.ui.CameraScreenKt$CameraScreen$1$1$8$1.invoke(CameraScreen.kt:223)\n\tat com.tucana.camera.ui.CameraScreenKt.ModeCarousel$lambda$107$lambda$106$lambda$105$lambda$104(CameraScreen.kt:703)\n\tat com.tucana.camera.ui.CameraScreenKt.$r8$lambda$v6h5AJ_8m450veAG1btmNQgXezU(Unknown Source:0)\n\tat com.tucana.camera.ui.CameraScreenKt$$ExternalSyntheticLambda34.invoke(D8$$SyntheticClass:0)\n\tat androidx.compose.foundation.ClickableNode$clickPointerInput$3.invoke-k-4lQ0M(Clickable.kt:639)\n\tat androidx.comp"
+    },
+    {
+      "ts": 1798735488828,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 5",
+      "detail": "mode=PHOTO req=32769"
+    },
+    {
+      "ts": 1798735486574,
+      "level": "ERROR",
+      "category": "CAMERA",
+      "message": "openCamera threw for ID 7",
+      "detail": "java.lang.IllegalArgumentException: getCameraCharacteristics:1402: Unable to retrieve camera characteristics for unknown device 7: No such file or directory (-2)\n\tat android.hardware.camera2.utils.ExceptionUtils.throwAsPublicException(ExceptionUtils.java:66)\n\tat android.hardware.camera2.CameraManager.getCameraCharacteristics(CameraManager.java:767)\n\tat android.hardware.camera2.CameraManager.getCameraCharacteristics(CameraManager.java:715)\n\tat android.hardware.camera2.CameraManager.openCameraDeviceUserAsync(CameraManager.java:1075)\n\tat android.hardware.camera2.CameraManager.openCameraImpl(CameraManager.java:1488)\n\tat android.hardware.camera2.CameraManager.openCamera(CameraManager.java:1240)\n\tat com.tucana.camera.core.TucanaCameraController.openSpecificCamera(TucanaCameraController.kt:456)\n\tat com.tucana.camera.core.TucanaCameraController.openCameraForCurrentState(TucanaCameraController.kt:404)\n\tat com.tucana.camera.core.TucanaCameraController.setMode(TucanaCameraController.kt:169)\n\tat com.tucana.camera.ui.CameraScreenKt$CameraScreen$1$1$8$1.invoke(CameraScreen.kt:223)\n\tat com.tucana.camera.ui.CameraScreenKt$CameraScreen$1$1$8$1.invoke(CameraScreen.kt:223)\n\tat com.tucana.camera.ui.CameraScreenKt.ModeCarousel$lambda$107$lambda$106$lambda$105$lambda$104(CameraScreen.kt:703)\n\tat com.tucana.camera.ui.CameraScreenKt.$r8$lambda$v6h5AJ_8m450veAG1btmNQgXezU(Unknown Source:0)\n\tat com.tucana.camera.ui.CameraScreenKt$$ExternalSyntheticLambda34.invoke(D8$$SyntheticClass:0)\n\tat androidx.compose.foundation.ClickableNode$clickPointerInput$3.invoke-k-4lQ0M(Clickable.kt:639)\n\tat androidx.comp"
+    },
+    {
+      "ts": 1798735486563,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 7",
+      "detail": "mode=PORTRAIT req=36864"
+    },
+    {
+      "ts": 1798735483597,
+      "level": "WARN",
+      "category": "CAMERA",
+      "message": "Disconnected ID 0"
+    },
+    {
+      "ts": 1798735483285,
+      "level": "ERROR",
+      "category": "CAMERA",
+      "message": "CameraDevice.onError ID 0",
+      "detail": "code=4"
+    },
+    {
+      "ts": 1798735480715,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] ULTRA_108MP ID=0 req=32775 -> 32775",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798735480713,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 0 type=32775 (ULTRA_108MP)",
+      "detail": "304ms · surfaces=2"
+    },
+    {
+      "ts": 1798735480403,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 0"
+    },
+    {
+      "ts": 1798735480383,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 0",
+      "detail": "mode=ULTRA_108MP req=32775"
+    },
+    {
+      "ts": 1798735479225,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] VIDEO ID=5 req=32772 -> 32772",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798735479223,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 5 type=32772 (VIDEO)",
+      "detail": "494ms · surfaces=2"
+    },
+    {
+      "ts": 1798735478721,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 5"
+    },
+    {
+      "ts": 1798735478700,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 5",
+      "detail": "mode=VIDEO req=32772"
+    },
+    {
+      "ts": 1798735477510,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] FILTERS ID=5 req=32769 -> 32769",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798735477509,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 5 type=32769 (FILTERS)",
+      "detail": "541ms · surfaces=2"
+    },
+    {
+      "ts": 1798735476964,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 5"
+    },
+    {
+      "ts": 1798735476946,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 5",
+      "detail": "mode=FILTERS req=32769"
+    },
+    {
+      "ts": 1798735475949,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] VIDEO ID=5 req=32772 -> 32772",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798735475947,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 5 type=32772 (VIDEO)",
+      "detail": "457ms · surfaces=2"
+    },
+    {
+      "ts": 1798735475486,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 5"
+    },
+    {
+      "ts": 1798735475468,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 5",
+      "detail": "mode=VIDEO req=32772"
+    },
+    {
+      "ts": 1798735473069,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] VIDEO ID=2 req=32772 -> 32772",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798735473068,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 2 type=32772 (VIDEO)",
+      "detail": "117ms · surfaces=2"
+    },
+    {
+      "ts": 1798735472943,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 2"
+    },
+    {
+      "ts": 1798735472922,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 2",
+      "detail": "mode=VIDEO req=32772"
+    },
+    {
+      "ts": 1798735469098,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] VIDEO ID=3 req=32772 -> 32772",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798735469097,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 3 type=32772 (VIDEO)",
+      "detail": "160ms · surfaces=2"
+    },
+    {
+      "ts": 1798735468931,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 3"
+    },
+    {
+      "ts": 1798735468914,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 3",
+      "detail": "mode=VIDEO req=32772"
+    },
+    {
+      "ts": 1798735466161,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] VIDEO ID=5 req=32772 -> 32772",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798735466160,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 5 type=32772 (VIDEO)",
+      "detail": "453ms · surfaces=2"
+    },
+    {
+      "ts": 1798735465702,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 5"
+    },
+    {
+      "ts": 1798735465682,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 5",
+      "detail": "mode=VIDEO req=32772"
+    },
+    {
+      "ts": 1798735465524,
+      "level": "ERROR",
+      "category": "SESSION",
+      "message": "[ERROR] VIDEO ID=8 req=32781 -> 0",
+      "detail": "onConfigureFailed (sessionType=0, mode=VIDEO)"
+    },
+    {
+      "ts": 1798735465524,
+      "level": "WARN",
+      "category": "SESSION",
+      "message": "ConfigureFailed ID 8 type=0 (VIDEO)",
+      "detail": "2ms · surfaces=2"
+    },
+    {
+      "ts": 1798735465522,
+      "level": "WARN",
+      "category": "SESSION",
+      "message": "[FALLBACK] VIDEO ID=8 req=32781 -> 0",
+      "detail": "onConfigureFailed (sessionType=32781, mode=VIDEO)"
+    },
+    {
+      "ts": 1798735465521,
+      "level": "WARN",
+      "category": "SESSION",
+      "message": "ConfigureFailed ID 8 type=32781 (VIDEO)",
+      "detail": "7ms · surfaces=2"
+    },
+    {
+      "ts": 1798735465507,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 8"
+    },
+    {
+      "ts": 1798735465484,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 8",
+      "detail": "mode=VIDEO req=32781"
+    },
+    {
+      "ts": 1798735451565,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] PHOTO ID=5 req=32769 -> 32769",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798735451564,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 5 type=32769 (PHOTO)",
+      "detail": "537ms · surfaces=2"
+    },
+    {
+      "ts": 1798735451019,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 5"
+    },
+    {
+      "ts": 1798735450989,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 5",
+      "detail": "mode=PHOTO req=32769"
+    },
+    {
+      "ts": 1798735447446,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] PHOTO ID=0 req=32769 -> 32769",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798735447446,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 0 type=32769 (PHOTO)",
+      "detail": "219ms · surfaces=2"
+    },
+    {
+      "ts": 1798735447219,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 0"
+    },
+    {
+      "ts": 1798735447191,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 0",
+      "detail": "mode=PHOTO req=32769"
+    },
+    {
+      "ts": 1798735446979,
+      "level": "ERROR",
+      "category": "SESSION",
+      "message": "[ERROR] PHOTO ID=6 req=36866 -> 0",
+      "detail": "onConfigureFailed (sessionType=0, mode=PHOTO)"
+    },
+    {
+      "ts": 1798735446978,
+      "level": "WARN",
+      "category": "SESSION",
+      "message": "ConfigureFailed ID 6 type=0 (PHOTO)",
+      "detail": "9ms · surfaces=2"
+    },
+    {
+      "ts": 1798735446968,
+      "level": "WARN",
+      "category": "SESSION",
+      "message": "[FALLBACK] PHOTO ID=6 req=36866 -> 0",
+      "detail": "onConfigureFailed (sessionType=36866, mode=PHOTO)"
+    },
+    {
+      "ts": 1798735446951,
+      "level": "WARN",
+      "category": "SESSION",
+      "message": "ConfigureFailed ID 6 type=36866 (PHOTO)",
+      "detail": "17ms · surfaces=2"
+    },
+    {
+      "ts": 1798735446924,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 6"
+    },
+    {
+      "ts": 1798735446900,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 6",
+      "detail": "mode=PHOTO req=36866"
+    },
+    {
+      "ts": 1798735446659,
+      "level": "INFO",
+      "category": "LIFECYCLE",
+      "message": "MainActivity onResume"
+    },
+    {
+      "ts": 1798735446658,
+      "level": "INFO",
+      "category": "INVENTORY",
+      "message": "Scan complete: 15 cameras (15 listed)",
+      "detail": "hiddenErrors=0"
+    },
+    {
+      "ts": 1798735446523,
+      "level": "INFO",
+      "category": "PERMS",
+      "message": "Permission result",
+      "detail": "CAMERA=true, RECORD_AUDIO=true, ACCESS_FINE_LOCATION=true"
+    },
+    {
+      "ts": 1798735441654,
+      "level": "INFO",
+      "category": "LIFECYCLE",
+      "message": "MainActivity onPause"
+    },
+    {
+      "ts": 1798735441165,
+      "level": "INFO",
+      "category": "LIFECYCLE",
+      "message": "MainActivity onResume"
+    },
+    {
+      "ts": 1798735441056,
+      "level": "INFO",
+      "category": "LIFECYCLE",
+      "message": "MainActivity onCreate"
+    },
+    {
+      "ts": 1798735441054,
+      "level": "INFO",
+      "category": "LIFECYCLE",
+      "message": "Crash handler installed",
+      "detail": "SDK 36 · MiCC9 Pro"
+    }
+  ]
+}

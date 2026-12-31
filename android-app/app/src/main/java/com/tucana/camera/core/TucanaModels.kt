@@ -287,5 +287,6 @@ data class CameraUiState(
     val activeSensorExposureMinNs: Long = 100_000L,
     val activeSensorExposureMaxNs: Long = 32_000_000_000L,
     val activeSensorMinFocusDistance: Float = 10.0f,
-    val previewAspectRatio: Float = 3f / 4f
+    val previewAspectRatio: Float = 3f / 4f,
+    val experimentalLogicalMultiCam: Boolean = false
 )

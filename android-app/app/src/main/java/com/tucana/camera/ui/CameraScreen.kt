@@ -248,8 +248,18 @@ fun CameraScreen(
             DiagnosticSheet(
                 controller = controller,
                 refreshTick = reportRefreshTick,
+                experimentalLogicalMultiCam = state.experimentalLogicalMultiCam,
                 statusText = diagStatus,
                 exportBusy = exportInProgress,
+                onToggleExperimentalLogical = {
+                    controller.toggleExperimentalLogicalMultiCam()
+                    diagStatus = if (!state.experimentalLogicalMultiCam) {
+                        "Multi-capteurs HAL (6/7/8) activé — expérimental"
+                    } else {
+                        "Capteurs physiques stables (0/1/2/3/4/5) actifs"
+                    }
+                    reportRefreshTick++
+                },
                 onExport = {
                     if (!exportInProgress) {
                         exportInProgress = true
@@ -770,8 +780,10 @@ private fun RuleOfThirdsGrid(modifier: Modifier = Modifier) {
 private fun DiagnosticSheet(
     controller: TucanaCameraController,
     refreshTick: Int,
+    experimentalLogicalMultiCam: Boolean,
     statusText: String?,
     exportBusy: Boolean,
+    onToggleExperimentalLogical: () -> Unit,
     onExport: () -> Unit,
     onResetCache: () -> Unit,
     onClearLogs: () -> Unit,
@@ -816,6 +828,24 @@ private fun DiagnosticSheet(
                 fontSize = 11.sp,
                 fontFamily = FontFamily.Monospace
             )
+            Spacer(Modifier.height(8.dp))
+            Button(
+                onClick = onToggleExperimentalLogical,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (experimentalLogicalMultiCam) TucanaColors.Brass else TucanaColors.SurfaceElevated
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = if (experimentalLogicalMultiCam) {
+                        "Multi-capteurs HAL (6/7/8) : ACTIF (expérimental)"
+                    } else {
+                        "Mode capteurs physiques stables (0/1/2/3/4/5) — activer 6/7/8"
+                    },
+                    color = if (experimentalLogicalMultiCam) TucanaColors.Bg else TucanaColors.TextPrimary,
+                    fontSize = 11.sp
+                )
+            }
             Spacer(Modifier.height(10.dp))
 
             Column(

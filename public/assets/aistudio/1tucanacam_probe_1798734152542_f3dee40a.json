@@ -1,0 +1,2866 @@
+{
+  "schemaVersion": 2,
+  "deviceModel": "Xiaomi MiCC9 Pro (tucana)",
+  "androidVersion": "16",
+  "sdkInt": 36,
+  "packageName": "com.android.camera",
+  "vendorTagReflectionAllowed": true,
+  "vendorTagReflectionError": "",
+  "systemCameraGranted": true,
+  "listedCameraIds": [
+    "0",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14"
+  ],
+  "failedLogicalCameraIds": [
+    "6",
+    "7",
+    "8"
+  ],
+  "auxSystemProps": {
+    "vendor.camera.aux.packagelist": "org.codeaurora.snapcam,com.android.camera,org.lineageos.aperture,org.lineageos.aperture.dev",
+    "persist.vendor.camera.privapp.list": "com.android.camera",
+    "camera.aux.packagelist": "com.android.camera",
+    "vendor.camera.aux.packageblacklist": "",
+    "vendor.camera.remapid": "",
+    "camera.disable_zsl_mode": "1",
+    "persist.vendor.camera.expose.aux": "",
+    "ro.product.device": "tucana",
+    "ro.build.version.security_patch": "2026-12-01"
+  },
+  "hiddenIdProbeErrors": {},
+  "generatedAtMs": 1798734152519,
+  "runtimeSnapshot": {
+    "heapUsedMb": 11,
+    "heapMaxMb": 512,
+    "heapFreeMb": 501,
+    "deviceRamAvailMb": 3173,
+    "deviceRamTotalMb": 7501,
+    "deviceLowMemory": false,
+    "appVersionName": "1.0.0-debug",
+    "appVersionCode": 1,
+    "permissions": {
+      "android.permission.CAMERA": true,
+      "android.permission.RECORD_AUDIO": true,
+      "android.permission.ACCESS_FINE_LOCATION": true,
+      "android.permission.SYSTEM_CAMERA": true,
+      "android.permission.WRITE_MEDIA_STORAGE": true,
+      "android.permission.READ_MEDIA_IMAGES": false,
+      "android.permission.READ_MEDIA_VIDEO": false
+    },
+    "storageFreeMb": 192201,
+    "storageTotalMb": 233733,
+    "screenPx": "1080x2340",
+    "densityDpi": 440,
+    "buildFingerprint": "Xiaomi\/raphael\/raphael:11\/RKQ1.200826.002\/V12.5.2.0.RFKMIXM:user\/release-keys",
+    "buildDisplay": "BP4A.251205.006 release-keys",
+    "socModel": "SM7150",
+    "abis": "arm64-v8a,armeabi-v7a,armeabi",
+    "activeMode": "AI_CAM",
+    "activeCameraId": "0",
+    "activeSessionType": 32769,
+    "zoomRatio": 1,
+    "usingSatZoom": false,
+    "hdrMode": "AUTO",
+    "flashMode": "OFF",
+    "eisEnabled": true,
+    "video4k": true,
+    "watermarkEnabled": true,
+    "isCapturing": false,
+    "isRecording": false,
+    "hasHalSat": false,
+    "hasHalBokeh": true,
+    "hasHalQcfa": true,
+    "previewAspectRatio": 0.75,
+    "lastAutoIso": 3230,
+    "lastAutoExposureNs": 80000000
+  },
+  "lastCrash": null,
+  "cameras": [
+    {
+      "id": "0",
+      "listedInIdList": true,
+      "roleId": 0,
+      "vendorRoleIds": [],
+      "logicalCameraType": 0,
+      "lensKind": "MAIN",
+      "hardwareLevel": "LEVEL_3",
+      "sensorOrientation": 90,
+      "focalMm": 6.74,
+      "aperture": 1.69,
+      "pixelArray": "6016x4512",
+      "activeArray": "6016x4512",
+      "maxJpeg": "4032x3024",
+      "maxDigitalZoom": 10,
+      "zoomRatioRange": "[1.0, 10.0]",
+      "dfovDeg": 83.50303,
+      "equiv35mm": 24.236784,
+      "minFocusDistance": 10,
+      "availableAfModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableVideoStabModes": [
+        0,
+        1
+      ],
+      "availableControlModes": [
+        0,
+        1,
+        2
+      ],
+      "availableEdgeModes": [
+        1,
+        2,
+        0,
+        3
+      ],
+      "availableNoiseReductionModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableFpsRanges": [
+        "[3, 10]",
+        "[10, 10]",
+        "[15, 15]",
+        "[30, 30]",
+        "[8, 30]"
+      ],
+      "aeCompRange": "[-24, 24]",
+      "aeCompStep": 0.16666667,
+      "maxOutputStreamsRawProcStall": "1\/3\/2",
+      "hasOis": true,
+      "hasFlash": true,
+      "supportsRaw": true,
+      "supportsHighSpeed": false,
+      "supportsQcfaTag": true,
+      "qtiQcfaValue": 1,
+      "jpegSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "rawSizes": [
+        "6016x4512"
+      ],
+      "videoSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "previewSizes": [
+        "1920x1440",
+        "1920x1080",
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720"
+      ],
+      "qcfaMaxJpeg": "12032x9024",
+      "xiaomiMaxJpeg": "none",
+      "xiaomiSrMaxJpeg": "none",
+      "isoRange": "[100, 3200]",
+      "exposureRangeNs": "[84120, 32000980320]"
+    },
+    {
+      "id": "1",
+      "listedInIdList": true,
+      "roleId": 1,
+      "vendorRoleIds": [],
+      "logicalCameraType": 0,
+      "lensKind": "FRONT",
+      "hardwareLevel": "LEVEL_3",
+      "sensorOrientation": 270,
+      "focalMm": 3.85,
+      "aperture": 2,
+      "pixelArray": "3280x2464",
+      "activeArray": "3280x2464",
+      "maxJpeg": "3280x2464",
+      "maxDigitalZoom": 10,
+      "zoomRatioRange": "[1.0, 10.0]",
+      "dfovDeg": 80.89167,
+      "equiv35mm": 25.377892,
+      "minFocusDistance": 0,
+      "availableAfModes": [
+        0
+      ],
+      "availableVideoStabModes": [
+        0,
+        1
+      ],
+      "availableControlModes": [
+        0,
+        1,
+        2
+      ],
+      "availableEdgeModes": [
+        1,
+        2,
+        0,
+        3
+      ],
+      "availableNoiseReductionModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableFpsRanges": [
+        "[15, 15]",
+        "[30, 30]",
+        "[8, 30]"
+      ],
+      "aeCompRange": "[-24, 24]",
+      "aeCompStep": 0.16666667,
+      "maxOutputStreamsRawProcStall": "1\/3\/2",
+      "hasOis": false,
+      "hasFlash": false,
+      "supportsRaw": true,
+      "supportsHighSpeed": false,
+      "supportsQcfaTag": true,
+      "qtiQcfaValue": 1,
+      "jpegSizes": [
+        "3280x2464",
+        "3264x2448",
+        "3008x2256",
+        "3008x1692",
+        "3008x1388",
+        "1920x1440"
+      ],
+      "rawSizes": [
+        "3280x2464"
+      ],
+      "videoSizes": [
+        "3280x2464",
+        "3264x2448",
+        "3008x2256",
+        "3008x1692",
+        "3008x1388",
+        "1920x1440"
+      ],
+      "previewSizes": [
+        "1920x1440",
+        "1920x1080",
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720"
+      ],
+      "qcfaMaxJpeg": "6560x4920",
+      "xiaomiMaxJpeg": "none",
+      "xiaomiSrMaxJpeg": "none",
+      "isoRange": "[100, 3200]",
+      "exposureRangeNs": "[72288, 359536416]"
+    },
+    {
+      "id": "2",
+      "listedInIdList": true,
+      "roleId": 20,
+      "vendorRoleIds": [],
+      "logicalCameraType": 0,
+      "lensKind": "TELE_2X",
+      "hardwareLevel": "LEVEL_3",
+      "sensorOrientation": 90,
+      "focalMm": 8.16,
+      "aperture": 2,
+      "pixelArray": "4032x3024",
+      "activeArray": "4032x3024",
+      "maxJpeg": "4032x3024",
+      "maxDigitalZoom": 10,
+      "zoomRatioRange": "[1.0, 10.0]",
+      "dfovDeg": 46.76277,
+      "equiv35mm": 50.03622,
+      "minFocusDistance": 3.3333333,
+      "availableAfModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableVideoStabModes": [
+        0,
+        1
+      ],
+      "availableControlModes": [
+        0,
+        1,
+        2
+      ],
+      "availableEdgeModes": [
+        1,
+        2,
+        0,
+        3
+      ],
+      "availableNoiseReductionModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableFpsRanges": [
+        "[15, 15]",
+        "[30, 30]",
+        "[8, 30]"
+      ],
+      "aeCompRange": "[-24, 24]",
+      "aeCompStep": 0.16666667,
+      "maxOutputStreamsRawProcStall": "1\/3\/2",
+      "hasOis": false,
+      "hasFlash": true,
+      "supportsRaw": false,
+      "supportsHighSpeed": false,
+      "supportsQcfaTag": false,
+      "qtiQcfaValue": -1,
+      "jpegSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "rawSizes": [
+        "4032x3024"
+      ],
+      "videoSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "previewSizes": [
+        "1920x1440",
+        "1920x1080",
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720"
+      ],
+      "qcfaMaxJpeg": "none",
+      "xiaomiMaxJpeg": "none",
+      "xiaomiSrMaxJpeg": "none",
+      "isoRange": "[100, 1600]",
+      "exposureRangeNs": "[0, 693279730]"
+    },
+    {
+      "id": "3",
+      "listedInIdList": true,
+      "roleId": 21,
+      "vendorRoleIds": [],
+      "logicalCameraType": 0,
+      "lensKind": "ULTRA_WIDE",
+      "hardwareLevel": "LEVEL_3",
+      "sensorOrientation": 90,
+      "focalMm": 2.35,
+      "aperture": 2.2,
+      "pixelArray": "5184x3880",
+      "activeArray": "5184x3880",
+      "maxJpeg": "4032x3024",
+      "maxDigitalZoom": 10,
+      "zoomRatioRange": "[1.0, 10.0]",
+      "dfovDeg": 108.05226,
+      "equiv35mm": 15.702449,
+      "minFocusDistance": 66.666664,
+      "availableAfModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableVideoStabModes": [
+        0,
+        1
+      ],
+      "availableControlModes": [
+        0,
+        1,
+        2
+      ],
+      "availableEdgeModes": [
+        1,
+        2,
+        0,
+        3
+      ],
+      "availableNoiseReductionModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableFpsRanges": [
+        "[15, 15]",
+        "[30, 30]",
+        "[8, 30]"
+      ],
+      "aeCompRange": "[-24, 24]",
+      "aeCompStep": 0.16666667,
+      "maxOutputStreamsRawProcStall": "1\/3\/2",
+      "hasOis": false,
+      "hasFlash": true,
+      "supportsRaw": true,
+      "supportsHighSpeed": true,
+      "supportsQcfaTag": false,
+      "qtiQcfaValue": -1,
+      "jpegSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "rawSizes": [
+        "5184x3880"
+      ],
+      "videoSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "previewSizes": [
+        "1920x1440",
+        "1920x1080",
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720"
+      ],
+      "qcfaMaxJpeg": "none",
+      "xiaomiMaxJpeg": "none",
+      "xiaomiSrMaxJpeg": "none",
+      "isoRange": "[100, 1600]",
+      "exposureRangeNs": "[7394, 47669118000]"
+    },
+    {
+      "id": "4",
+      "listedInIdList": true,
+      "roleId": 22,
+      "vendorRoleIds": [],
+      "logicalCameraType": 0,
+      "lensKind": "MACRO",
+      "hardwareLevel": "LEVEL_3",
+      "sensorOrientation": 90,
+      "focalMm": 1.94,
+      "aperture": 2.4,
+      "pixelArray": "1600x1200",
+      "activeArray": "1600x1200",
+      "maxJpeg": "1600x1200",
+      "maxDigitalZoom": 10,
+      "zoomRatioRange": "[1.0, 10.0]",
+      "dfovDeg": 59.99736,
+      "equiv35mm": 37.47198,
+      "minFocusDistance": 50,
+      "availableAfModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableVideoStabModes": [
+        0,
+        1
+      ],
+      "availableControlModes": [
+        0,
+        1,
+        2
+      ],
+      "availableEdgeModes": [
+        1,
+        2,
+        0,
+        3
+      ],
+      "availableNoiseReductionModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableFpsRanges": [
+        "[15, 15]",
+        "[30, 30]",
+        "[8, 30]"
+      ],
+      "aeCompRange": "[-24, 24]",
+      "aeCompStep": 0.16666667,
+      "maxOutputStreamsRawProcStall": "1\/3\/2",
+      "hasOis": false,
+      "hasFlash": true,
+      "supportsRaw": true,
+      "supportsHighSpeed": false,
+      "supportsQcfaTag": false,
+      "qtiQcfaValue": -1,
+      "jpegSizes": [
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720",
+        "1440x720",
+        "1280x720"
+      ],
+      "rawSizes": [
+        "1600x1200"
+      ],
+      "videoSizes": [
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720",
+        "1440x720",
+        "1280x720"
+      ],
+      "previewSizes": [
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720",
+        "1440x720",
+        "1280x720"
+      ],
+      "qcfaMaxJpeg": "none",
+      "xiaomiMaxJpeg": "none",
+      "xiaomiSrMaxJpeg": "none",
+      "isoRange": "[100, 1600]",
+      "exposureRangeNs": "[0, 634099200]"
+    },
+    {
+      "id": "5",
+      "listedInIdList": true,
+      "roleId": 23,
+      "vendorRoleIds": [],
+      "logicalCameraType": 0,
+      "lensKind": "TELE_5X",
+      "hardwareLevel": "LEVEL_3",
+      "sensorOrientation": 90,
+      "focalMm": 8.74,
+      "aperture": 2,
+      "pixelArray": "3264x2448",
+      "activeArray": "3264x2448",
+      "maxJpeg": "3264x2448",
+      "maxDigitalZoom": 10,
+      "zoomRatioRange": "[1.0, 10.0]",
+      "dfovDeg": 26.47917,
+      "equiv35mm": 91.94829,
+      "minFocusDistance": 2,
+      "availableAfModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableVideoStabModes": [
+        0,
+        1
+      ],
+      "availableControlModes": [
+        0,
+        1,
+        2
+      ],
+      "availableEdgeModes": [
+        1,
+        2,
+        0,
+        3
+      ],
+      "availableNoiseReductionModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableFpsRanges": [
+        "[15, 15]",
+        "[30, 30]",
+        "[8, 30]"
+      ],
+      "aeCompRange": "[-24, 24]",
+      "aeCompStep": 0.16666667,
+      "maxOutputStreamsRawProcStall": "1\/3\/2",
+      "hasOis": true,
+      "hasFlash": true,
+      "supportsRaw": false,
+      "supportsHighSpeed": false,
+      "supportsQcfaTag": false,
+      "qtiQcfaValue": -1,
+      "jpegSizes": [
+        "3264x2448",
+        "3008x2256",
+        "3008x1692",
+        "3008x1388",
+        "1920x1440",
+        "2340x1080"
+      ],
+      "rawSizes": [
+        "3264x2448"
+      ],
+      "videoSizes": [
+        "3264x2448",
+        "3008x2256",
+        "3008x1692",
+        "3008x1388",
+        "1920x1440",
+        "2340x1080"
+      ],
+      "previewSizes": [
+        "1920x1440",
+        "1920x1080",
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720"
+      ],
+      "qcfaMaxJpeg": "none",
+      "xiaomiMaxJpeg": "none",
+      "xiaomiSrMaxJpeg": "none",
+      "isoRange": "[100, 1600]",
+      "exposureRangeNs": "[45088, 369327080]"
+    },
+    {
+      "id": "6",
+      "listedInIdList": true,
+      "roleId": 60,
+      "vendorRoleIds": [],
+      "logicalCameraType": 2,
+      "lensKind": "LOGICAL_SAT",
+      "hardwareLevel": "LEVEL_3",
+      "sensorOrientation": 90,
+      "focalMm": 6.74,
+      "aperture": 1.69,
+      "pixelArray": "6016x4512",
+      "activeArray": "6016x4512",
+      "maxJpeg": "4032x3024",
+      "maxDigitalZoom": 50,
+      "zoomRatioRange": "[1.0, 50.0]",
+      "dfovDeg": 83.50303,
+      "equiv35mm": 24.236784,
+      "minFocusDistance": 10,
+      "availableAfModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableVideoStabModes": [
+        0,
+        1
+      ],
+      "availableControlModes": [
+        0,
+        1,
+        2
+      ],
+      "availableEdgeModes": [
+        1,
+        2,
+        0,
+        3
+      ],
+      "availableNoiseReductionModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableFpsRanges": [
+        "[3, 10]",
+        "[10, 10]",
+        "[15, 15]",
+        "[30, 30]",
+        "[8, 30]"
+      ],
+      "aeCompRange": "[-24, 24]",
+      "aeCompStep": 0.16666667,
+      "maxOutputStreamsRawProcStall": "1\/3\/2",
+      "hasOis": true,
+      "hasFlash": true,
+      "supportsRaw": true,
+      "supportsHighSpeed": false,
+      "supportsQcfaTag": true,
+      "qtiQcfaValue": 1,
+      "jpegSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "rawSizes": [
+        "6016x4512",
+        "4032x3024"
+      ],
+      "videoSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "previewSizes": [
+        "1920x1440",
+        "1920x1080",
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720"
+      ],
+      "qcfaMaxJpeg": "12032x9024",
+      "xiaomiMaxJpeg": "none",
+      "xiaomiSrMaxJpeg": "none",
+      "isoRange": "[100, 3200]",
+      "exposureRangeNs": "[84120, 32000980320]"
+    },
+    {
+      "id": "7",
+      "listedInIdList": true,
+      "roleId": 61,
+      "vendorRoleIds": [],
+      "logicalCameraType": 1,
+      "lensKind": "LOGICAL_BOKEH",
+      "hardwareLevel": "LEVEL_3",
+      "sensorOrientation": 90,
+      "focalMm": 8.16,
+      "aperture": 2,
+      "pixelArray": "4032x3024",
+      "activeArray": "4032x3024",
+      "maxJpeg": "4032x3024",
+      "maxDigitalZoom": 10,
+      "zoomRatioRange": "[1.0, 10.0]",
+      "dfovDeg": 46.76277,
+      "equiv35mm": 50.03622,
+      "minFocusDistance": 3.3333333,
+      "availableAfModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableVideoStabModes": [
+        0,
+        1
+      ],
+      "availableControlModes": [
+        0,
+        1,
+        2
+      ],
+      "availableEdgeModes": [
+        1,
+        2,
+        0,
+        3
+      ],
+      "availableNoiseReductionModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableFpsRanges": [
+        "[15, 15]",
+        "[30, 30]",
+        "[8, 30]"
+      ],
+      "aeCompRange": "[-24, 24]",
+      "aeCompStep": 0.16666667,
+      "maxOutputStreamsRawProcStall": "1\/3\/2",
+      "hasOis": false,
+      "hasFlash": true,
+      "supportsRaw": false,
+      "supportsHighSpeed": false,
+      "supportsQcfaTag": false,
+      "qtiQcfaValue": -1,
+      "jpegSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "rawSizes": [
+        "4032x3024"
+      ],
+      "videoSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "previewSizes": [
+        "1920x1440",
+        "1920x1080",
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720"
+      ],
+      "qcfaMaxJpeg": "none",
+      "xiaomiMaxJpeg": "none",
+      "xiaomiSrMaxJpeg": "none",
+      "isoRange": "[100, 1600]",
+      "exposureRangeNs": "[0, 693279730]"
+    },
+    {
+      "id": "8",
+      "listedInIdList": true,
+      "roleId": 62,
+      "vendorRoleIds": [],
+      "logicalCameraType": 2,
+      "lensKind": "LOGICAL_SAT",
+      "hardwareLevel": "LEVEL_3",
+      "sensorOrientation": 90,
+      "focalMm": 6.74,
+      "aperture": 1.69,
+      "pixelArray": "6016x4512",
+      "activeArray": "6016x4512",
+      "maxJpeg": "4032x3024",
+      "maxDigitalZoom": 50,
+      "zoomRatioRange": "[1.0, 50.0]",
+      "dfovDeg": 83.50303,
+      "equiv35mm": 24.236784,
+      "minFocusDistance": 10,
+      "availableAfModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableVideoStabModes": [
+        0,
+        1
+      ],
+      "availableControlModes": [
+        0,
+        1,
+        2
+      ],
+      "availableEdgeModes": [
+        1,
+        2,
+        0,
+        3
+      ],
+      "availableNoiseReductionModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableFpsRanges": [
+        "[3, 10]",
+        "[10, 10]",
+        "[15, 15]",
+        "[30, 30]",
+        "[8, 30]"
+      ],
+      "aeCompRange": "[-24, 24]",
+      "aeCompStep": 0.16666667,
+      "maxOutputStreamsRawProcStall": "1\/3\/2",
+      "hasOis": true,
+      "hasFlash": true,
+      "supportsRaw": true,
+      "supportsHighSpeed": false,
+      "supportsQcfaTag": true,
+      "qtiQcfaValue": 1,
+      "jpegSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "rawSizes": [
+        "6016x4512",
+        "5184x3880"
+      ],
+      "videoSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "previewSizes": [
+        "1920x1440",
+        "1920x1080",
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720"
+      ],
+      "qcfaMaxJpeg": "12032x9024",
+      "xiaomiMaxJpeg": "none",
+      "xiaomiSrMaxJpeg": "none",
+      "isoRange": "[100, 3200]",
+      "exposureRangeNs": "[84120, 32000980320]"
+    },
+    {
+      "id": "9",
+      "listedInIdList": true,
+      "roleId": 63,
+      "vendorRoleIds": [],
+      "logicalCameraType": 1,
+      "lensKind": "LOGICAL_BOKEH",
+      "hardwareLevel": "LEVEL_3",
+      "sensorOrientation": 90,
+      "focalMm": 6.74,
+      "aperture": 1.69,
+      "pixelArray": "6016x4512",
+      "activeArray": "6016x4512",
+      "maxJpeg": "4032x3024",
+      "maxDigitalZoom": 10,
+      "zoomRatioRange": "[1.0, 10.0]",
+      "dfovDeg": 83.50303,
+      "equiv35mm": 24.236784,
+      "minFocusDistance": 10,
+      "availableAfModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableVideoStabModes": [
+        0,
+        1
+      ],
+      "availableControlModes": [
+        0,
+        1,
+        2
+      ],
+      "availableEdgeModes": [
+        1,
+        2,
+        0,
+        3
+      ],
+      "availableNoiseReductionModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableFpsRanges": [
+        "[3, 10]",
+        "[10, 10]",
+        "[15, 15]",
+        "[30, 30]",
+        "[8, 30]"
+      ],
+      "aeCompRange": "[-24, 24]",
+      "aeCompStep": 0.16666667,
+      "maxOutputStreamsRawProcStall": "1\/3\/2",
+      "hasOis": true,
+      "hasFlash": true,
+      "supportsRaw": true,
+      "supportsHighSpeed": false,
+      "supportsQcfaTag": true,
+      "qtiQcfaValue": 1,
+      "jpegSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "rawSizes": [
+        "6016x4512"
+      ],
+      "videoSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "previewSizes": [
+        "1920x1440",
+        "1920x1080",
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720"
+      ],
+      "qcfaMaxJpeg": "12032x9024",
+      "xiaomiMaxJpeg": "none",
+      "xiaomiSrMaxJpeg": "none",
+      "isoRange": "[100, 3200]",
+      "exposureRangeNs": "[84120, 32000980320]"
+    },
+    {
+      "id": "10",
+      "listedInIdList": true,
+      "roleId": 120,
+      "vendorRoleIds": [],
+      "logicalCameraType": 2,
+      "lensKind": "LOGICAL_SAT",
+      "hardwareLevel": "LEVEL_3",
+      "sensorOrientation": 90,
+      "focalMm": 6.74,
+      "aperture": 1.69,
+      "pixelArray": "6016x4512",
+      "activeArray": "6016x4512",
+      "maxJpeg": "4032x3024",
+      "maxDigitalZoom": 50,
+      "zoomRatioRange": "[1.0, 50.0]",
+      "dfovDeg": 83.50303,
+      "equiv35mm": 24.236784,
+      "minFocusDistance": 10,
+      "availableAfModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableVideoStabModes": [
+        0,
+        1
+      ],
+      "availableControlModes": [
+        0,
+        1,
+        2
+      ],
+      "availableEdgeModes": [
+        1,
+        2,
+        0,
+        3
+      ],
+      "availableNoiseReductionModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableFpsRanges": [
+        "[3, 10]",
+        "[10, 10]",
+        "[15, 15]",
+        "[30, 30]",
+        "[8, 30]"
+      ],
+      "aeCompRange": "[-24, 24]",
+      "aeCompStep": 0.16666667,
+      "maxOutputStreamsRawProcStall": "1\/3\/2",
+      "hasOis": true,
+      "hasFlash": true,
+      "supportsRaw": true,
+      "supportsHighSpeed": false,
+      "supportsQcfaTag": true,
+      "qtiQcfaValue": 1,
+      "jpegSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "rawSizes": [
+        "6016x4512",
+        "5184x3880",
+        "4032x3024"
+      ],
+      "videoSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "previewSizes": [
+        "1920x1440",
+        "1920x1080",
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720"
+      ],
+      "qcfaMaxJpeg": "12032x9024",
+      "xiaomiMaxJpeg": "none",
+      "xiaomiSrMaxJpeg": "none",
+      "isoRange": "[100, 3200]",
+      "exposureRangeNs": "[84120, 32000980320]"
+    },
+    {
+      "id": "11",
+      "listedInIdList": true,
+      "roleId": 180,
+      "vendorRoleIds": [],
+      "logicalCameraType": 2,
+      "lensKind": "LOGICAL_SAT",
+      "hardwareLevel": "LEVEL_3",
+      "sensorOrientation": 90,
+      "focalMm": 6.74,
+      "aperture": 1.69,
+      "pixelArray": "6016x4512",
+      "activeArray": "6016x4512",
+      "maxJpeg": "4032x3024",
+      "maxDigitalZoom": 50,
+      "zoomRatioRange": "[1.0, 50.0]",
+      "dfovDeg": 83.50303,
+      "equiv35mm": 24.236784,
+      "minFocusDistance": 10,
+      "availableAfModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableVideoStabModes": [
+        0,
+        1
+      ],
+      "availableControlModes": [
+        0,
+        1,
+        2
+      ],
+      "availableEdgeModes": [
+        1,
+        2,
+        0,
+        3
+      ],
+      "availableNoiseReductionModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableFpsRanges": [
+        "[3, 10]",
+        "[10, 10]",
+        "[15, 15]",
+        "[30, 30]",
+        "[8, 30]"
+      ],
+      "aeCompRange": "[-24, 24]",
+      "aeCompStep": 0.16666667,
+      "maxOutputStreamsRawProcStall": "1\/3\/2",
+      "hasOis": true,
+      "hasFlash": true,
+      "supportsRaw": true,
+      "supportsHighSpeed": false,
+      "supportsQcfaTag": true,
+      "qtiQcfaValue": 1,
+      "jpegSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "rawSizes": [
+        "6016x4512",
+        "5184x3880",
+        "4032x3024",
+        "3264x2448"
+      ],
+      "videoSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "previewSizes": [
+        "1920x1440",
+        "1920x1080",
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720"
+      ],
+      "qcfaMaxJpeg": "12032x9024",
+      "xiaomiMaxJpeg": "none",
+      "xiaomiSrMaxJpeg": "none",
+      "isoRange": "[100, 3200]",
+      "exposureRangeNs": "[84120, 32000980320]"
+    },
+    {
+      "id": "12",
+      "listedInIdList": true,
+      "roleId": 100,
+      "vendorRoleIds": [],
+      "logicalCameraType": 6,
+      "lensKind": "LOGICAL_VIRTUAL",
+      "hardwareLevel": "LEVEL_3",
+      "sensorOrientation": 90,
+      "focalMm": 6.74,
+      "aperture": 1.69,
+      "pixelArray": "6016x4512",
+      "activeArray": "6016x4512",
+      "maxJpeg": "4032x3024",
+      "maxDigitalZoom": 50,
+      "zoomRatioRange": "[1.0, 50.0]",
+      "dfovDeg": 83.50303,
+      "equiv35mm": 24.236784,
+      "minFocusDistance": 10,
+      "availableAfModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableVideoStabModes": [
+        0,
+        1
+      ],
+      "availableControlModes": [
+        0,
+        1,
+        2
+      ],
+      "availableEdgeModes": [
+        1,
+        2,
+        0,
+        3
+      ],
+      "availableNoiseReductionModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableFpsRanges": [
+        "[3, 10]",
+        "[10, 10]",
+        "[15, 15]",
+        "[30, 30]",
+        "[8, 30]"
+      ],
+      "aeCompRange": "[-24, 24]",
+      "aeCompStep": 0.16666667,
+      "maxOutputStreamsRawProcStall": "1\/3\/2",
+      "hasOis": true,
+      "hasFlash": true,
+      "supportsRaw": true,
+      "supportsHighSpeed": false,
+      "supportsQcfaTag": true,
+      "qtiQcfaValue": 1,
+      "jpegSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "rawSizes": [
+        "6016x4512"
+      ],
+      "videoSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "previewSizes": [
+        "1920x1440",
+        "1920x1080",
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720"
+      ],
+      "qcfaMaxJpeg": "12032x9024",
+      "xiaomiMaxJpeg": "none",
+      "xiaomiSrMaxJpeg": "none",
+      "isoRange": "[100, 3200]",
+      "exposureRangeNs": "[84120, 32000980320]"
+    },
+    {
+      "id": "13",
+      "listedInIdList": true,
+      "roleId": 101,
+      "vendorRoleIds": [],
+      "logicalCameraType": 6,
+      "lensKind": "LOGICAL_VIRTUAL",
+      "hardwareLevel": "LEVEL_3",
+      "sensorOrientation": 270,
+      "focalMm": 3.85,
+      "aperture": 2,
+      "pixelArray": "3280x2464",
+      "activeArray": "3280x2464",
+      "maxJpeg": "3280x2464",
+      "maxDigitalZoom": 50,
+      "zoomRatioRange": "[1.0, 50.0]",
+      "dfovDeg": 80.89167,
+      "equiv35mm": 25.377892,
+      "minFocusDistance": 0,
+      "availableAfModes": [
+        0
+      ],
+      "availableVideoStabModes": [
+        0,
+        1
+      ],
+      "availableControlModes": [
+        0,
+        1,
+        2
+      ],
+      "availableEdgeModes": [
+        1,
+        2,
+        0,
+        3
+      ],
+      "availableNoiseReductionModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableFpsRanges": [
+        "[15, 15]",
+        "[30, 30]",
+        "[8, 30]"
+      ],
+      "aeCompRange": "[-24, 24]",
+      "aeCompStep": 0.16666667,
+      "maxOutputStreamsRawProcStall": "1\/3\/2",
+      "hasOis": false,
+      "hasFlash": false,
+      "supportsRaw": true,
+      "supportsHighSpeed": false,
+      "supportsQcfaTag": true,
+      "qtiQcfaValue": 1,
+      "jpegSizes": [
+        "3280x2464",
+        "3264x2448",
+        "3008x2256",
+        "3008x1692",
+        "3008x1388",
+        "1920x1440"
+      ],
+      "rawSizes": [
+        "3280x2464"
+      ],
+      "videoSizes": [
+        "3280x2464",
+        "3264x2448",
+        "3008x2256",
+        "3008x1692",
+        "3008x1388",
+        "1920x1440"
+      ],
+      "previewSizes": [
+        "1920x1440",
+        "1920x1080",
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720"
+      ],
+      "qcfaMaxJpeg": "6560x4920",
+      "xiaomiMaxJpeg": "none",
+      "xiaomiSrMaxJpeg": "none",
+      "isoRange": "[100, 3200]",
+      "exposureRangeNs": "[72288, 359536416]"
+    },
+    {
+      "id": "14",
+      "listedInIdList": true,
+      "roleId": 102,
+      "vendorRoleIds": [],
+      "logicalCameraType": 6,
+      "lensKind": "LOGICAL_VIRTUAL",
+      "hardwareLevel": "LEVEL_3",
+      "sensorOrientation": 90,
+      "focalMm": 6.74,
+      "aperture": 1.69,
+      "pixelArray": "6016x4512",
+      "activeArray": "6016x4512",
+      "maxJpeg": "4032x3024",
+      "maxDigitalZoom": 50,
+      "zoomRatioRange": "[1.0, 50.0]",
+      "dfovDeg": 83.50303,
+      "equiv35mm": 24.236784,
+      "minFocusDistance": 10,
+      "availableAfModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableVideoStabModes": [
+        0,
+        1
+      ],
+      "availableControlModes": [
+        0,
+        1,
+        2
+      ],
+      "availableEdgeModes": [
+        1,
+        2,
+        0,
+        3
+      ],
+      "availableNoiseReductionModes": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "availableFpsRanges": [
+        "[3, 10]",
+        "[10, 10]",
+        "[15, 15]",
+        "[30, 30]",
+        "[8, 30]"
+      ],
+      "aeCompRange": "[-24, 24]",
+      "aeCompStep": 0.16666667,
+      "maxOutputStreamsRawProcStall": "1\/3\/2",
+      "hasOis": true,
+      "hasFlash": true,
+      "supportsRaw": true,
+      "supportsHighSpeed": false,
+      "supportsQcfaTag": true,
+      "qtiQcfaValue": 1,
+      "jpegSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "rawSizes": [
+        "6016x4512",
+        "5184x3880"
+      ],
+      "videoSizes": [
+        "4032x3024",
+        "4032x2268",
+        "3840x2160",
+        "3280x2464",
+        "3264x2448",
+        "3008x2256"
+      ],
+      "previewSizes": [
+        "1920x1440",
+        "1920x1080",
+        "1600x1200",
+        "1440x1080",
+        "1280x960",
+        "1560x720"
+      ],
+      "qcfaMaxJpeg": "12032x9024",
+      "xiaomiMaxJpeg": "none",
+      "xiaomiSrMaxJpeg": "none",
+      "isoRange": "[100, 3200]",
+      "exposureRangeNs": "[84120, 32000980320]"
+    }
+  ],
+  "acceptedSessionTypes": [
+    32769,
+    32771,
+    32772,
+    32778
+  ],
+  "rejectedSessionTypes": [
+    32781,
+    36864,
+    36866
+  ],
+  "acceptedSessionPairs": [
+    "0:32769",
+    "0:32771",
+    "0:32772",
+    "0:32778",
+    "2:32769",
+    "5:32769",
+    "5:32771"
+  ],
+  "rejectedSessionPairs": [
+    "6:36866",
+    "7:36864",
+    "8:32781"
+  ],
+  "vendorTagStats": [
+    {
+      "kind": "CHAR",
+      "name": "com.xiaomi.cameraid.role.cameraId",
+      "ok": 15,
+      "miss": 0,
+      "fail": 0,
+      "lastValue": "102"
+    },
+    {
+      "kind": "CHAR",
+      "name": "com.xiaomi.cameraid.role.cameraIds",
+      "ok": 0,
+      "miss": 15,
+      "fail": 0
+    },
+    {
+      "kind": "CHAR",
+      "name": "com.xiaomi.qcfa.supported",
+      "ok": 0,
+      "miss": 15,
+      "fail": 0
+    },
+    {
+      "kind": "CHAR",
+      "name": "com.xiaomi.scaler.availableStreamConfigurations",
+      "ok": 0,
+      "miss": 15,
+      "fail": 0
+    },
+    {
+      "kind": "CHAR",
+      "name": "com.xiaomi.scaler.availableSuperResolutionStreamConfigurations",
+      "ok": 0,
+      "miss": 15,
+      "fail": 0
+    },
+    {
+      "kind": "CHAR",
+      "name": "org.codeaurora.qcamera3.logicalCameraType.logical_camera_type",
+      "ok": 15,
+      "miss": 0,
+      "fail": 0,
+      "lastValue": "6"
+    },
+    {
+      "kind": "CHAR",
+      "name": "org.codeaurora.qcamera3.quadra_cfa.availableStreamConfigurations",
+      "ok": 10,
+      "miss": 5,
+      "fail": 0,
+      "lastValue": "33,12032,9024,0,35,12032,9024,0,35,12032,9024,1"
+    },
+    {
+      "kind": "CHAR",
+      "name": "org.codeaurora.qcamera3.quadra_cfa.is_qcfa_sensor",
+      "ok": 10,
+      "miss": 5,
+      "fail": 0,
+      "lastValue": "1"
+    },
+    {
+      "kind": "REQ",
+      "name": "xiaomi.ai.add.enabled",
+      "ok": 2,
+      "miss": 0,
+      "fail": 0,
+      "lastValue": "true"
+    },
+    {
+      "kind": "REQ",
+      "name": "xiaomi.ai.asd.enabled",
+      "ok": 2,
+      "miss": 0,
+      "fail": 0,
+      "lastValue": "true"
+    },
+    {
+      "kind": "REQ",
+      "name": "xiaomi.bokeh.enabled",
+      "ok": 5,
+      "miss": 0,
+      "fail": 0,
+      "lastValue": "true"
+    },
+    {
+      "kind": "REQ",
+      "name": "xiaomi.bokeh.fNumberApplied",
+      "ok": 5,
+      "miss": 0,
+      "fail": 0,
+      "lastValue": "2,0"
+    },
+    {
+      "kind": "REQ",
+      "name": "xiaomi.bokeh.hdrEnabled",
+      "ok": 5,
+      "miss": 0,
+      "fail": 0,
+      "lastValue": "true"
+    },
+    {
+      "kind": "REQ",
+      "name": "xiaomi.bokehrear.enabled",
+      "ok": 5,
+      "miss": 0,
+      "fail": 0,
+      "lastValue": "true"
+    },
+    {
+      "kind": "REQ",
+      "name": "xiaomi.colorenhancement.enabled",
+      "ok": 3,
+      "miss": 0,
+      "fail": 0,
+      "lastValue": "true"
+    },
+    {
+      "kind": "REQ",
+      "name": "xiaomi.hdr.enabled",
+      "ok": 21,
+      "miss": 0,
+      "fail": 0,
+      "lastValue": "false"
+    },
+    {
+      "kind": "REQ",
+      "name": "xiaomi.hdr.hdrChecker.enabled",
+      "ok": 21,
+      "miss": 0,
+      "fail": 0,
+      "lastValue": "true"
+    },
+    {
+      "kind": "REQ",
+      "name": "xiaomi.hht.enabled",
+      "ok": 1,
+      "miss": 0,
+      "fail": 0,
+      "lastValue": "true"
+    },
+    {
+      "kind": "REQ",
+      "name": "xiaomi.mfnr.enabled",
+      "ok": 1,
+      "miss": 0,
+      "fail": 0,
+      "lastValue": "true"
+    },
+    {
+      "kind": "REQ",
+      "name": "xiaomi.supernight.enabled",
+      "ok": 1,
+      "miss": 0,
+      "fail": 0,
+      "lastValue": "true"
+    },
+    {
+      "kind": "RES",
+      "name": "xiaomi.ai.add.lensDirtyDetected",
+      "ok": 0,
+      "miss": 160,
+      "fail": 0
+    },
+    {
+      "kind": "RES",
+      "name": "xiaomi.ai.asd.sceneDetected",
+      "ok": 160,
+      "miss": 0,
+      "fail": 0,
+      "lastValue": "0"
+    },
+    {
+      "kind": "RES",
+      "name": "xiaomi.hdr.hdrDetected",
+      "ok": 2661,
+      "miss": 306,
+      "fail": 0,
+      "lastValue": "1"
+    },
+    {
+      "kind": "RES",
+      "name": "xiaomi.supernight.checker",
+      "ok": 0,
+      "miss": 16,
+      "fail": 0
+    }
+  ],
+  "recentLogs": [
+    {
+      "mode": "AI_CAM",
+      "cameraId": "0",
+      "requestedSessionType": 32769,
+      "actualSessionType": 32769,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798734150597
+    },
+    {
+      "mode": "AI_CAM",
+      "cameraId": "0",
+      "requestedSessionType": 32769,
+      "actualSessionType": 32769,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798734138517
+    },
+    {
+      "mode": "FILTERS",
+      "cameraId": "0",
+      "requestedSessionType": 32769,
+      "actualSessionType": 32769,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798734136680
+    },
+    {
+      "mode": "VIDEO",
+      "cameraId": "0",
+      "requestedSessionType": 32772,
+      "actualSessionType": 32772,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798734132108
+    },
+    {
+      "mode": "NIGHT",
+      "cameraId": "0",
+      "requestedSessionType": 32778,
+      "actualSessionType": 32778,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798734130386
+    },
+    {
+      "mode": "VIDEO",
+      "cameraId": "0",
+      "requestedSessionType": 32772,
+      "actualSessionType": 32772,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798734127269
+    },
+    {
+      "mode": "VIDEO",
+      "cameraId": "8",
+      "requestedSessionType": 32781,
+      "actualSessionType": 0,
+      "status": "ERROR",
+      "detail": "onConfigureFailed (sessionType=0, mode=VIDEO)",
+      "timestampMs": 1798734126935
+    },
+    {
+      "mode": "VIDEO",
+      "cameraId": "8",
+      "requestedSessionType": 32781,
+      "actualSessionType": 0,
+      "status": "FALLBACK",
+      "detail": "onConfigureFailed (sessionType=32781, mode=VIDEO)",
+      "timestampMs": 1798734126932
+    },
+    {
+      "mode": "PRO",
+      "cameraId": "0",
+      "requestedSessionType": 32771,
+      "actualSessionType": 32771,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798734123752
+    },
+    {
+      "mode": "PRO",
+      "cameraId": "5",
+      "requestedSessionType": 32771,
+      "actualSessionType": 32771,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798734118164
+    },
+    {
+      "mode": "PHOTO",
+      "cameraId": "5",
+      "requestedSessionType": 32769,
+      "actualSessionType": 32769,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798734096747
+    },
+    {
+      "mode": "PHOTO",
+      "cameraId": "2",
+      "requestedSessionType": 32769,
+      "actualSessionType": 32769,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798734041614
+    },
+    {
+      "mode": "PHOTO",
+      "cameraId": "5",
+      "requestedSessionType": 32769,
+      "actualSessionType": 32769,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798734025863
+    },
+    {
+      "mode": "PHOTO",
+      "cameraId": "2",
+      "requestedSessionType": 32769,
+      "actualSessionType": 32769,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798734025147
+    },
+    {
+      "mode": "PHOTO",
+      "cameraId": "5",
+      "requestedSessionType": 32769,
+      "actualSessionType": 32769,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798734023644
+    },
+    {
+      "mode": "PHOTO",
+      "cameraId": "0",
+      "requestedSessionType": 32769,
+      "actualSessionType": 32769,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798734022945
+    },
+    {
+      "mode": "PHOTO",
+      "cameraId": "5",
+      "requestedSessionType": 32769,
+      "actualSessionType": 32769,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798734022583
+    },
+    {
+      "mode": "PHOTO",
+      "cameraId": "2",
+      "requestedSessionType": 32769,
+      "actualSessionType": 32769,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798734021945
+    },
+    {
+      "mode": "PHOTO",
+      "cameraId": "5",
+      "requestedSessionType": 32769,
+      "actualSessionType": 32769,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798734014597
+    },
+    {
+      "mode": "PHOTO",
+      "cameraId": "2",
+      "requestedSessionType": 32769,
+      "actualSessionType": 32769,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798734009313
+    },
+    {
+      "mode": "PHOTO",
+      "cameraId": "0",
+      "requestedSessionType": 32769,
+      "actualSessionType": 32769,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798734006632
+    },
+    {
+      "mode": "PORTRAIT",
+      "cameraId": "0",
+      "requestedSessionType": 32769,
+      "actualSessionType": 32769,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798734004595
+    },
+    {
+      "mode": "PORTRAIT",
+      "cameraId": "5",
+      "requestedSessionType": 32769,
+      "actualSessionType": 32769,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798734002042
+    },
+    {
+      "mode": "PORTRAIT",
+      "cameraId": "2",
+      "requestedSessionType": 32769,
+      "actualSessionType": 32769,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798733996273
+    },
+    {
+      "mode": "PORTRAIT",
+      "cameraId": "0",
+      "requestedSessionType": 32769,
+      "actualSessionType": 32769,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798733990038
+    },
+    {
+      "mode": "PORTRAIT",
+      "cameraId": "2",
+      "requestedSessionType": 32769,
+      "actualSessionType": 32769,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798733985289
+    },
+    {
+      "mode": "PORTRAIT",
+      "cameraId": "7",
+      "requestedSessionType": 36864,
+      "actualSessionType": 0,
+      "status": "ERROR",
+      "detail": "onConfigureFailed (sessionType=0, mode=PORTRAIT)",
+      "timestampMs": 1798733984888
+    },
+    {
+      "mode": "PORTRAIT",
+      "cameraId": "7",
+      "requestedSessionType": 36864,
+      "actualSessionType": 0,
+      "status": "FALLBACK",
+      "detail": "onConfigureFailed (sessionType=36864, mode=PORTRAIT)",
+      "timestampMs": 1798733984879
+    },
+    {
+      "mode": "PHOTO",
+      "cameraId": "0",
+      "requestedSessionType": 32769,
+      "actualSessionType": 32769,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798733981173
+    },
+    {
+      "mode": "PHOTO",
+      "cameraId": "6",
+      "requestedSessionType": 36866,
+      "actualSessionType": 0,
+      "status": "ERROR",
+      "detail": "onConfigureFailed (sessionType=0, mode=PHOTO)",
+      "timestampMs": 1798733980238
+    },
+    {
+      "mode": "PHOTO",
+      "cameraId": "6",
+      "requestedSessionType": 36866,
+      "actualSessionType": 0,
+      "status": "FALLBACK",
+      "detail": "onConfigureFailed (sessionType=36866, mode=PHOTO)",
+      "timestampMs": 1798733980223
+    }
+  ],
+  "diagEvents": [
+    {
+      "ts": 1798734150597,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] AI_CAM ID=0 req=32769 -> 32769",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798734150596,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 0 type=32769 (AI_CAM)",
+      "detail": "202ms · surfaces=2"
+    },
+    {
+      "ts": 1798734150379,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 0"
+    },
+    {
+      "ts": 1798734150343,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 0",
+      "detail": "mode=AI_CAM req=32769"
+    },
+    {
+      "ts": 1798734150342,
+      "level": "INFO",
+      "category": "LIFECYCLE",
+      "message": "MainActivity onResume"
+    },
+    {
+      "ts": 1798734149794,
+      "level": "INFO",
+      "category": "LIFECYCLE",
+      "message": "MainActivity onPause"
+    },
+    {
+      "ts": 1798734138517,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] AI_CAM ID=0 req=32769 -> 32769",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798734138516,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 0 type=32769 (AI_CAM)",
+      "detail": "192ms · surfaces=2"
+    },
+    {
+      "ts": 1798734138318,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 0"
+    },
+    {
+      "ts": 1798734138289,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 0",
+      "detail": "mode=AI_CAM req=32769"
+    },
+    {
+      "ts": 1798734136680,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] FILTERS ID=0 req=32769 -> 32769",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798734136679,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 0 type=32769 (FILTERS)",
+      "detail": "189ms · surfaces=2"
+    },
+    {
+      "ts": 1798734136483,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 0"
+    },
+    {
+      "ts": 1798734136462,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 0",
+      "detail": "mode=FILTERS req=32769"
+    },
+    {
+      "ts": 1798734132108,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] VIDEO ID=0 req=32772 -> 32772",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798734132107,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 0 type=32772 (VIDEO)",
+      "detail": "115ms · surfaces=2"
+    },
+    {
+      "ts": 1798734131979,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 0"
+    },
+    {
+      "ts": 1798734131944,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 0",
+      "detail": "mode=VIDEO req=32772"
+    },
+    {
+      "ts": 1798734130386,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] NIGHT ID=0 req=32778 -> 32778",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798734130384,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 0 type=32778 (NIGHT)",
+      "detail": "141ms · surfaces=2"
+    },
+    {
+      "ts": 1798734130237,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 0"
+    },
+    {
+      "ts": 1798734130215,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 0",
+      "detail": "mode=NIGHT req=32778"
+    },
+    {
+      "ts": 1798734127269,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] VIDEO ID=0 req=32772 -> 32772",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798734127268,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 0 type=32772 (VIDEO)",
+      "detail": "143ms · surfaces=2"
+    },
+    {
+      "ts": 1798734127119,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 0"
+    },
+    {
+      "ts": 1798734127087,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 0",
+      "detail": "mode=VIDEO req=32772"
+    },
+    {
+      "ts": 1798734126935,
+      "level": "ERROR",
+      "category": "SESSION",
+      "message": "[ERROR] VIDEO ID=8 req=32781 -> 0",
+      "detail": "onConfigureFailed (sessionType=0, mode=VIDEO)"
+    },
+    {
+      "ts": 1798734126934,
+      "level": "WARN",
+      "category": "SESSION",
+      "message": "ConfigureFailed ID 8 type=0 (VIDEO)",
+      "detail": "2ms · surfaces=2"
+    },
+    {
+      "ts": 1798734126932,
+      "level": "WARN",
+      "category": "SESSION",
+      "message": "[FALLBACK] VIDEO ID=8 req=32781 -> 0",
+      "detail": "onConfigureFailed (sessionType=32781, mode=VIDEO)"
+    },
+    {
+      "ts": 1798734126931,
+      "level": "WARN",
+      "category": "SESSION",
+      "message": "ConfigureFailed ID 8 type=32781 (VIDEO)",
+      "detail": "6ms · surfaces=2"
+    },
+    {
+      "ts": 1798734126916,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 8"
+    },
+    {
+      "ts": 1798734126892,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 8",
+      "detail": "mode=VIDEO req=32781"
+    },
+    {
+      "ts": 1798734123752,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] PRO ID=0 req=32771 -> 32771",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798734123751,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 0 type=32771 (PRO)",
+      "detail": "172ms · surfaces=2"
+    },
+    {
+      "ts": 1798734123565,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 0"
+    },
+    {
+      "ts": 1798734123542,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 0",
+      "detail": "mode=PRO req=32771"
+    },
+    {
+      "ts": 1798734118165,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] PRO ID=5 req=32771 -> 32771",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798734118163,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 5 type=32771 (PRO)",
+      "detail": "531ms · surfaces=2"
+    },
+    {
+      "ts": 1798734117624,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 5"
+    },
+    {
+      "ts": 1798734117598,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 5",
+      "detail": "mode=PRO req=32771"
+    },
+    {
+      "ts": 1798734096747,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] PHOTO ID=5 req=32769 -> 32769",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798734096746,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 5 type=32769 (PHOTO)",
+      "detail": "539ms · surfaces=2"
+    },
+    {
+      "ts": 1798734096204,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 5"
+    },
+    {
+      "ts": 1798734096174,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 5",
+      "detail": "mode=PHOTO req=32769"
+    },
+    {
+      "ts": 1798734041614,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] PHOTO ID=2 req=32769 -> 32769",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798734041614,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 2 type=32769 (PHOTO)",
+      "detail": "187ms · surfaces=2"
+    },
+    {
+      "ts": 1798734041414,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 2"
+    },
+    {
+      "ts": 1798734041395,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 2",
+      "detail": "mode=PHOTO req=32769"
+    },
+    {
+      "ts": 1798734025864,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] PHOTO ID=5 req=32769 -> 32769",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798734025862,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 5 type=32769 (PHOTO)",
+      "detail": "618ms · surfaces=2"
+    },
+    {
+      "ts": 1798734025239,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 5"
+    },
+    {
+      "ts": 1798734025221,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 5",
+      "detail": "mode=PHOTO req=32769"
+    },
+    {
+      "ts": 1798734025147,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] PHOTO ID=2 req=32769 -> 32769",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798734025147,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 2 type=32769 (PHOTO)",
+      "detail": "179ms · surfaces=2"
+    },
+    {
+      "ts": 1798734024963,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 2"
+    },
+    {
+      "ts": 1798734024939,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 2",
+      "detail": "mode=PHOTO req=32769"
+    },
+    {
+      "ts": 1798734023644,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] PHOTO ID=5 req=32769 -> 32769",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798734023642,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 5 type=32769 (PHOTO)",
+      "detail": "583ms · surfaces=2"
+    },
+    {
+      "ts": 1798734023053,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 5"
+    },
+    {
+      "ts": 1798734023034,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 5",
+      "detail": "mode=PHOTO req=32769"
+    },
+    {
+      "ts": 1798734022945,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] PHOTO ID=0 req=32769 -> 32769",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798734022944,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 0 type=32769 (PHOTO)",
+      "detail": "222ms · surfaces=2"
+    },
+    {
+      "ts": 1798734022718,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 0"
+    },
+    {
+      "ts": 1798734022669,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 0",
+      "detail": "mode=PHOTO req=32769"
+    },
+    {
+      "ts": 1798734022583,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] PHOTO ID=5 req=32769 -> 32769",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798734022582,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 5 type=32769 (PHOTO)",
+      "detail": "532ms · surfaces=2"
+    },
+    {
+      "ts": 1798734022042,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 5"
+    },
+    {
+      "ts": 1798734022010,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 5",
+      "detail": "mode=PHOTO req=32769"
+    },
+    {
+      "ts": 1798734021945,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] PHOTO ID=2 req=32769 -> 32769",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798734021944,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 2 type=32769 (PHOTO)",
+      "detail": "194ms · surfaces=2"
+    },
+    {
+      "ts": 1798734021740,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 2"
+    },
+    {
+      "ts": 1798734021717,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 2",
+      "detail": "mode=PHOTO req=32769"
+    },
+    {
+      "ts": 1798734014597,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] PHOTO ID=5 req=32769 -> 32769",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798734014596,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 5 type=32769 (PHOTO)",
+      "detail": "553ms · surfaces=2"
+    },
+    {
+      "ts": 1798734014034,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 5"
+    },
+    {
+      "ts": 1798734014007,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 5",
+      "detail": "mode=PHOTO req=32769"
+    },
+    {
+      "ts": 1798734009313,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] PHOTO ID=2 req=32769 -> 32769",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798734009312,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 2 type=32769 (PHOTO)",
+      "detail": "187ms · surfaces=2"
+    },
+    {
+      "ts": 1798734009115,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 2"
+    },
+    {
+      "ts": 1798734009081,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 2",
+      "detail": "mode=PHOTO req=32769"
+    },
+    {
+      "ts": 1798734006632,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] PHOTO ID=0 req=32769 -> 32769",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798734006632,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 0 type=32769 (PHOTO)",
+      "detail": "189ms · surfaces=2"
+    },
+    {
+      "ts": 1798734006415,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 0"
+    },
+    {
+      "ts": 1798734006382,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 0",
+      "detail": "mode=PHOTO req=32769"
+    },
+    {
+      "ts": 1798734004595,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] PORTRAIT ID=0 req=32769 -> 32769",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798734004595,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 0 type=32769 (PORTRAIT)",
+      "detail": "170ms · surfaces=2"
+    },
+    {
+      "ts": 1798734004416,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 0"
+    },
+    {
+      "ts": 1798734004388,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 0",
+      "detail": "mode=PORTRAIT req=32769"
+    },
+    {
+      "ts": 1798734002042,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] PORTRAIT ID=5 req=32769 -> 32769",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798734002041,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 5 type=32769 (PORTRAIT)",
+      "detail": "536ms · surfaces=2"
+    },
+    {
+      "ts": 1798734001501,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 5"
+    },
+    {
+      "ts": 1798734001470,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 5",
+      "detail": "mode=PORTRAIT req=32769"
+    },
+    {
+      "ts": 1798733996273,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] PORTRAIT ID=2 req=32769 -> 32769",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798733996272,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 2 type=32769 (PORTRAIT)",
+      "detail": "207ms · surfaces=2"
+    },
+    {
+      "ts": 1798733996051,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 2"
+    },
+    {
+      "ts": 1798733996024,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 2",
+      "detail": "mode=PORTRAIT req=32769"
+    },
+    {
+      "ts": 1798733990038,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] PORTRAIT ID=0 req=32769 -> 32769",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798733990037,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 0 type=32769 (PORTRAIT)",
+      "detail": "177ms · surfaces=2"
+    },
+    {
+      "ts": 1798733989851,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 0"
+    },
+    {
+      "ts": 1798733989825,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 0",
+      "detail": "mode=PORTRAIT req=32769"
+    },
+    {
+      "ts": 1798733985289,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] PORTRAIT ID=2 req=32769 -> 32769",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798733985288,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 2 type=32769 (PORTRAIT)",
+      "detail": "197ms · surfaces=2"
+    },
+    {
+      "ts": 1798733985082,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 2"
+    },
+    {
+      "ts": 1798733985051,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 2",
+      "detail": "mode=PORTRAIT req=32769"
+    },
+    {
+      "ts": 1798733984888,
+      "level": "ERROR",
+      "category": "SESSION",
+      "message": "[ERROR] PORTRAIT ID=7 req=36864 -> 0",
+      "detail": "onConfigureFailed (sessionType=0, mode=PORTRAIT)"
+    },
+    {
+      "ts": 1798733984887,
+      "level": "WARN",
+      "category": "SESSION",
+      "message": "ConfigureFailed ID 7 type=0 (PORTRAIT)",
+      "detail": "7ms · surfaces=2"
+    },
+    {
+      "ts": 1798733984879,
+      "level": "WARN",
+      "category": "SESSION",
+      "message": "[FALLBACK] PORTRAIT ID=7 req=36864 -> 0",
+      "detail": "onConfigureFailed (sessionType=36864, mode=PORTRAIT)"
+    },
+    {
+      "ts": 1798733984877,
+      "level": "WARN",
+      "category": "SESSION",
+      "message": "ConfigureFailed ID 7 type=36864 (PORTRAIT)",
+      "detail": "17ms · surfaces=2"
+    },
+    {
+      "ts": 1798733984827,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 7"
+    },
+    {
+      "ts": 1798733984791,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 7",
+      "detail": "mode=PORTRAIT req=36864"
+    },
+    {
+      "ts": 1798733981173,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "[HAL_OK] PHOTO ID=0 req=32769 -> 32769",
+      "detail": "Accepté par la HAL"
+    },
+    {
+      "ts": 1798733981171,
+      "level": "INFO",
+      "category": "SESSION",
+      "message": "Configured ID 0 type=32769 (PHOTO)",
+      "detail": "702ms · surfaces=2"
+    },
+    {
+      "ts": 1798733980435,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 0"
+    },
+    {
+      "ts": 1798733980409,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 0",
+      "detail": "mode=PHOTO req=32769"
+    },
+    {
+      "ts": 1798733980238,
+      "level": "ERROR",
+      "category": "SESSION",
+      "message": "[ERROR] PHOTO ID=6 req=36866 -> 0",
+      "detail": "onConfigureFailed (sessionType=0, mode=PHOTO)"
+    },
+    {
+      "ts": 1798733980237,
+      "level": "WARN",
+      "category": "SESSION",
+      "message": "ConfigureFailed ID 6 type=0 (PHOTO)",
+      "detail": "6ms · surfaces=2"
+    },
+    {
+      "ts": 1798733980223,
+      "level": "WARN",
+      "category": "SESSION",
+      "message": "[FALLBACK] PHOTO ID=6 req=36866 -> 0",
+      "detail": "onConfigureFailed (sessionType=36866, mode=PHOTO)"
+    },
+    {
+      "ts": 1798733980221,
+      "level": "WARN",
+      "category": "SESSION",
+      "message": "ConfigureFailed ID 6 type=36866 (PHOTO)",
+      "detail": "62ms · surfaces=2"
+    },
+    {
+      "ts": 1798733980124,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opened ID 6"
+    },
+    {
+      "ts": 1798733980084,
+      "level": "INFO",
+      "category": "CAMERA",
+      "message": "Opening ID 6",
+      "detail": "mode=PHOTO req=36866"
+    },
+    {
+      "ts": 1798733979493,
+      "level": "INFO",
+      "category": "LIFECYCLE",
+      "message": "MainActivity onResume"
+    },
+    {
+      "ts": 1798733979446,
+      "level": "INFO",
+      "category": "INVENTORY",
+      "message": "Scan complete: 15 cameras (15 listed)",
+      "detail": "hiddenErrors=0"
+    },
+    {
+      "ts": 1798733979164,
+      "level": "INFO",
+      "category": "LIFECYCLE",
+      "message": "MainActivity onCreate"
+    },
+    {
+      "ts": 1798733979160,
+      "level": "INFO",
+      "category": "LIFECYCLE",
+      "message": "Crash handler installed",
+      "detail": "SDK 36 · MiCC9 Pro"
+    }
+  ]
+}

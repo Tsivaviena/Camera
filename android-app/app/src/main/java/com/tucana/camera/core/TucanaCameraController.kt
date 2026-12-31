@@ -41,6 +41,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicBoolean
@@ -87,6 +88,10 @@ class TucanaCameraController(private val context: Context) {
     private var zoomSwitchJob: Job? = null
     private var recordingTimerJob: Job? = null
     private var captureWatchdogJob: Job? = null
+    private var cameraServerRetryJob: Job? = null
+    private var openSettleJob: Job? = null
+    @Volatile
+    private var cameraServerRetryCount = 0
     private val openingLock = AtomicBoolean(false)
     @Volatile
     private var pendingOpenRequest: Pair<String, Int>? = null
@@ -98,6 +103,7 @@ class TucanaCameraController(private val context: Context) {
             start()
             backgroundHandler = Handler(looper)
         }
+        failedLogicalCameraIds.addAll(sessionFactory.getFailedLogicalCameraIds())
         devices = TucanaInventory.scan(cameraManager)
         val physicals = devices.filter { it.isStandalone }
         val hasSat = devices.any { it.roleId == TucanaRoles.PHOTO_SAT || it.id == "6" }
@@ -112,7 +118,7 @@ class TucanaCameraController(private val context: Context) {
                 hasHalQcfa = hasQcfa && VendorTagBridge.isReflectionAvailable,
                 hasHalNight = VendorTagBridge.isReflectionAvailable,
                 hasHalRaw = hasRaw,
-                maxZoomRatio = if (hasSat && VendorTagBridge.isReflectionAvailable) 50f else 10f
+                maxZoomRatio = if (it.experimentalLogicalMultiCam && hasSat && VendorTagBridge.isReflectionAvailable) 50f else 10f
             )
         }
     }
@@ -206,7 +212,8 @@ class TucanaCameraController(private val context: Context) {
         }
 
         val satCameraId = if (st.mode == CameraMode.VIDEO) "8" else "6"
-        val satPossible = st.hasHalSat &&
+        val satPossible = st.experimentalLogicalMultiCam &&
+            st.hasHalSat &&
             satCameraId !in failedLogicalCameraIds &&
             (st.mode == CameraMode.PHOTO || st.mode == CameraMode.AI_CAM || st.mode == CameraMode.VIDEO)
         val resolution = TucanaInventory.resolveZoom(
@@ -311,6 +318,7 @@ class TucanaCameraController(private val context: Context) {
             "hasHalSat" to st.hasHalSat,
             "hasHalBokeh" to st.hasHalBokeh,
             "hasHalQcfa" to st.hasHalQcfa,
+            "experimentalLogicalMultiCam" to st.experimentalLogicalMultiCam,
             "previewAspectRatio" to st.previewAspectRatio,
             "lastAutoIso" to lastAutoIso,
             "lastAutoExposureNs" to lastAutoExposureNs
@@ -324,10 +332,31 @@ class TucanaCameraController(private val context: Context) {
         )
     }
 
+    fun toggleExperimentalLogicalMultiCam() {
+        val next = !_state.value.experimentalLogicalMultiCam
+        val hasSat = devices.any { it.roleId == TucanaRoles.PHOTO_SAT || it.id == "6" }
+        _state.update {
+            it.copy(
+                experimentalLogicalMultiCam = next,
+                maxZoomRatio = if (next && hasSat && VendorTagBridge.isReflectionAvailable) 50f else 10f,
+                zoomRatio = if (next) it.zoomRatio else it.zoomRatio.coerceAtMost(10f),
+                usingSatZoom = if (next) it.usingSatZoom else false,
+                lastCaptureMessage = if (next) {
+                    "Mode multi-capteurs HAL (6/7/8) activé (expérimental)"
+                } else {
+                    "Mode capteurs physiques stables (0/1/2/3/4/5)"
+                }
+            )
+        }
+        TucanaLogger.info("HAL", "experimentalLogicalMultiCam=$next")
+        openCameraForCurrentState()
+    }
+
     fun resetHalProbeCache() {
         failedLogicalCameraIds.clear()
         VendorTagBridge.resetDiagnostics()
         sessionFactory.resetCache()
+        cameraServerRetryCount = 0
         TucanaLogger.info("HAL", "Reset HAL probe cache and failed logical camera list")
         val hasSat = devices.any { it.roleId == TucanaRoles.PHOTO_SAT || it.id == "6" }
         val hasBokeh = devices.any { it.roleId == TucanaRoles.BOKEH || it.id == "7" }
@@ -335,7 +364,7 @@ class TucanaCameraController(private val context: Context) {
             it.copy(
                 hasHalSat = hasSat && VendorTagBridge.isReflectionAvailable,
                 hasHalBokeh = hasBokeh && VendorTagBridge.isReflectionAvailable,
-                maxZoomRatio = if (hasSat && VendorTagBridge.isReflectionAvailable) 50f else 10f
+                maxZoomRatio = if (it.experimentalLogicalMultiCam && hasSat && VendorTagBridge.isReflectionAvailable) 50f else 10f
             )
         }
         openCameraForCurrentState()
@@ -347,6 +376,17 @@ class TucanaCameraController(private val context: Context) {
         }
         val isLogicalSat = targetCameraId == "6" || targetCameraId == "8" || targetCameraId == "10" || targetCameraId == "11"
         return when (mode) {
+            CameraMode.ULTRA_108MP -> {
+                if (sessionFactory.isPairRejected(targetCameraId, SessionTypes.QCFA)) {
+                    SessionTypes.MIUI_BACK
+                } else {
+                    SessionTypes.QCFA
+                }
+            }
+            CameraMode.NIGHT -> {
+                if (targetCameraId == "0") SessionTypes.SUPER_NIGHT
+                else SessionTypes.MIUI_BACK
+            }
             CameraMode.VIDEO -> {
                 if (_state.value.eisEnabled && targetCameraId == "8") SessionTypes.VIDEO_SUPEREIS
                 else SessionTypes.VIDEO
@@ -374,7 +414,7 @@ class TucanaCameraController(private val context: Context) {
             return devices.firstOrNull { it.lensKind == LensKind.MAIN && it.isStandalone }?.id ?: "0"
         }
         if (st.mode == CameraMode.PORTRAIT) {
-            if (st.hasHalBokeh) {
+            if (st.experimentalLogicalMultiCam && st.hasHalBokeh) {
                 val bokehDev = devices.firstOrNull {
                     (it.roleId == TucanaRoles.BOKEH || it.id == "7") && it.id !in failedLogicalCameraIds
                 }
@@ -385,7 +425,8 @@ class TucanaCameraController(private val context: Context) {
                 ?: "0"
         }
         val satCameraId = if (st.mode == CameraMode.VIDEO) "8" else "6"
-        val satPossible = st.hasHalSat &&
+        val satPossible = st.experimentalLogicalMultiCam &&
+            st.hasHalSat &&
             satCameraId !in failedLogicalCameraIds &&
             (st.mode == CameraMode.PHOTO || st.mode == CameraMode.AI_CAM || st.mode == CameraMode.VIDEO)
         return TucanaInventory.resolveZoom(
@@ -415,6 +456,8 @@ class TucanaCameraController(private val context: Context) {
             return
         }
 
+        cameraServerRetryJob?.cancel()
+        val hadActiveDevice = cameraDevice != null
         closeSessionAndDevice()
         TucanaLogger.info("CAMERA", "Opening ID $cameraId", "mode=${_state.value.mode.name} req=$preferredSessionType")
 
@@ -452,46 +495,101 @@ class TucanaCameraController(private val context: Context) {
             }
         }
 
-        try {
-            cameraManager.openCamera(
-                cameraId,
-                object : CameraDevice.StateCallback() {
-                    override fun onOpened(device: CameraDevice) {
-                        openingLock.set(false)
-                        if (pendingOpenRequest != null) {
-                            device.close()
-                            drainPendingOpen()
-                            return
+        openSettleJob?.cancel()
+        openSettleJob = scope.launch {
+            if (hadActiveDevice) {
+                // Brief settle window prevents SM7150 CamX close/open races during rapid lens switching
+                delay(80L)
+            }
+            if (pendingOpenRequest != null) {
+                openingLock.set(false)
+                drainPendingOpen()
+                return@launch
+            }
+            try {
+                cameraManager.openCamera(
+                    cameraId,
+                    object : CameraDevice.StateCallback() {
+                        override fun onOpened(device: CameraDevice) {
+                            openingLock.set(false)
+                            cameraServerRetryCount = 0
+                            if (pendingOpenRequest != null) {
+                                device.close()
+                                drainPendingOpen()
+                                return
+                            }
+                            cameraDevice = device
+                            TucanaLogger.info("CAMERA", "Opened ID ${device.id}")
+                            createPreviewSession(device, preferredSessionType)
                         }
-                        cameraDevice = device
-                        TucanaLogger.info("CAMERA", "Opened ID ${device.id}")
-                        createPreviewSession(device, preferredSessionType)
-                    }
 
-                    override fun onDisconnected(device: CameraDevice) {
-                        openingLock.set(false)
-                        TucanaLogger.warn("CAMERA", "Disconnected ID ${device.id}")
-                        device.close()
-                        if (cameraDevice === device) cameraDevice = null
-                        drainPendingOpen()
-                    }
+                        override fun onDisconnected(device: CameraDevice) {
+                            openingLock.set(false)
+                            TucanaLogger.warn("CAMERA", "Disconnected ID ${device.id}")
+                            device.close()
+                            if (cameraDevice === device) {
+                                cameraDevice = null
+                                activeSessionType = SessionTypes.NORMAL
+                            }
+                            drainPendingOpen()
+                        }
 
-                    override fun onError(device: CameraDevice, error: Int) {
-                        openingLock.set(false)
-                        TucanaLogger.error("CAMERA", "CameraDevice.onError ID ${device.id}", "code=$error")
-                        device.close()
-                        if (cameraDevice === device) cameraDevice = null
-                        _state.update { it.copy(errorMessage = "Erreur Camera2 (#$error) sur ID $cameraId") }
-                        drainPendingOpen()
+                        override fun onError(device: CameraDevice, error: Int) {
+                            openingLock.set(false)
+                            val failedSession = if (activeSessionType != SessionTypes.NORMAL) activeSessionType else preferredSessionType
+                            TucanaLogger.error("CAMERA", "CameraDevice.onError ID ${device.id}", "code=$error session=$failedSession")
+                            device.close()
+                            if (cameraDevice === device) {
+                                cameraDevice = null
+                                activeSessionType = SessionTypes.NORMAL
+                            }
+                            val fatalHalError = error == CameraDevice.StateCallback.ERROR_CAMERA_DEVICE ||
+                                error == CameraDevice.StateCallback.ERROR_CAMERA_SERVICE
+                            if (fatalHalError && failedSession != SessionTypes.NORMAL) {
+                                sessionFactory.markPairRejected(device.id, failedSession, "CameraDevice.onError code=$error")
+                                _state.update {
+                                    it.copy(
+                                        errorMessage = null,
+                                        lastCaptureMessage = "Protection HAL : session $failedSession désactivée sur ID ${device.id} (repli sûr)"
+                                    )
+                                }
+                                if (pendingOpenRequest != null) {
+                                    drainPendingOpen()
+                                } else {
+                                    cameraServerRetryJob?.cancel()
+                                    cameraServerRetryJob = scope.launch {
+                                        delay(1400L)
+                                        openSpecificCamera(device.id, SessionTypes.NORMAL)
+                                    }
+                                }
+                                return
+                            }
+                            _state.update { it.copy(errorMessage = "Erreur Camera2 (#$error) sur ID $cameraId") }
+                            drainPendingOpen()
+                        }
+                    },
+                    backgroundHandler
+                )
+            } catch (t: Throwable) {
+                openingLock.set(false)
+                val msg = t.message ?: ""
+                val isServiceRestarting = t is IllegalArgumentException &&
+                    (msg.contains("unknown device", ignoreCase = true) ||
+                        msg.contains("No such file or directory", ignoreCase = true))
+                TucanaLogger.error("CAMERA", "openCamera threw for ID $cameraId", "", t)
+                if (isServiceRestarting && cameraServerRetryCount < 3) {
+                    val attempt = ++cameraServerRetryCount
+                    _state.update { it.copy(errorMessage = "Redémarrage du service caméra… tentative $attempt/3") }
+                    cameraServerRetryJob?.cancel()
+                    cameraServerRetryJob = scope.launch {
+                        delay(1200L * attempt)
+                        openSpecificCamera(cameraId, preferredSessionType)
                     }
-                },
-                backgroundHandler
-            )
-        } catch (t: Throwable) {
-            openingLock.set(false)
-            TucanaLogger.error("CAMERA", "openCamera threw for ID $cameraId", "", t)
-            _state.update { it.copy(errorMessage = "Ouverture impossible: ${t.message}") }
-            drainPendingOpen()
+                    return@launch
+                }
+                _state.update { it.copy(errorMessage = "Ouverture impossible: ${t.message}") }
+                drainPendingOpen()
+            }
         }
     }
 
@@ -512,16 +610,20 @@ class TucanaCameraController(private val context: Context) {
         previewSurface = Surface(texture)
 
         val fallbackJpeg = devInfo?.maxJpegSize ?: Size(4000, 3000)
-        val jpegSize = if (!forceStandardJpeg && _state.value.mode == CameraMode.ULTRA_108MP) {
+        val qcfaAllowed = preferredSessionType == SessionTypes.QCFA &&
+            !sessionFactory.isPairRejected(device.id, SessionTypes.QCFA)
+        val jpegSize = if (!forceStandardJpeg && _state.value.mode == CameraMode.ULTRA_108MP && qcfaAllowed) {
             devInfo?.qcfaMaxJpegSize ?: devInfo?.xiaomiMaxJpegSize ?: fallbackJpeg
         } else {
             fallbackJpeg
         }
         val usingExtendedJpeg = jpegSize.width != fallbackJpeg.width || jpegSize.height != fallbackJpeg.height
+        val isUltraSize = jpegSize.width.toLong() * jpegSize.height.toLong() > 40_000_000L
+        val jpegMaxImages = if (isUltraSize) 2 else 4
 
         jpegReader?.close()
         jpegReader = runCatching {
-            ImageReader.newInstance(jpegSize.width, jpegSize.height, ImageFormat.JPEG, 4)
+            ImageReader.newInstance(jpegSize.width, jpegSize.height, ImageFormat.JPEG, jpegMaxImages)
         }.onFailure { t ->
             TucanaLogger.warn("IMAGE", "jpegReader extended size failed, falling back", "${jpegSize.width}x${jpegSize.height}: ${t.message}")
         }.getOrElse {
@@ -608,6 +710,7 @@ class TucanaCameraController(private val context: Context) {
                 // even on NORMAL session, fall back automatically to the matching standalone physical lens!
                 if (devInfo != null && !devInfo.isStandalone) {
                     failedLogicalCameraIds.add(devInfo.id)
+                    sessionFactory.markLogicalCameraFailed(devInfo.id)
                     val st = _state.value
                     val fallbackZoom = TucanaInventory.resolveZoom(
                         requestedRatio = st.zoomRatio.coerceAtMost(TucanaInventory.ZOOM_PUBLIC_MAX),
@@ -819,23 +922,36 @@ class TucanaCameraController(private val context: Context) {
         // Optional HAL Vendor Tags (safe no-op if blocked or unsupported)
         when (st.mode) {
             CameraMode.ULTRA_108MP -> {
-                VendorTagBridge.setReq(b, VendorTagBridge.Tags.REMOSAIC_ENABLED, Boolean::class.java, true)
-                VendorTagBridge.setReq(b, VendorTagBridge.Tags.SUPER_RESOLUTION_ENABLED, Boolean::class.java, true)
+                // Only signal remosaic on still capture; sending remosaic/superResolution on preview
+                // triggers CamX code=4 / cameraserver crash on SM7150 tucana Android 16 port.
+                if (forCapture && activeSessionType == SessionTypes.QCFA) {
+                    VendorTagBridge.setReq(b, VendorTagBridge.Tags.REMOSAIC_ENABLED, Boolean::class.java, true)
+                }
             }
             CameraMode.PORTRAIT -> {
-                VendorTagBridge.setReq(b, VendorTagBridge.Tags.BOKEH_SINGLE_ENABLED, Boolean::class.java, true)
-                VendorTagBridge.setReq(b, VendorTagBridge.Tags.BOKEH_DUAL_ENABLED, Boolean::class.java, !st.isFrontCamera)
-                VendorTagBridge.setReq(b, VendorTagBridge.Tags.BOKEH_F_NUMBER, String::class.java, String.format("%.1f", st.portraitFNumber))
-                VendorTagBridge.setReq(b, VendorTagBridge.Tags.BOKEH_HDR_ENABLED, Boolean::class.java, st.hdrMode != HdrMode.OFF)
+                // Only send Xiaomi bokeh vendor tags on actual logical bokeh devices (7/9);
+                // physical lenses (0/2/5) use software bokeh.
+                if (devInfo != null && !devInfo.isStandalone) {
+                    VendorTagBridge.setReq(b, VendorTagBridge.Tags.BOKEH_SINGLE_ENABLED, Boolean::class.java, true)
+                    VendorTagBridge.setReq(b, VendorTagBridge.Tags.BOKEH_DUAL_ENABLED, Boolean::class.java, !st.isFrontCamera)
+                    VendorTagBridge.setReq(
+                        b,
+                        VendorTagBridge.Tags.BOKEH_F_NUMBER,
+                        String::class.java,
+                        String.format(Locale.US, "%.1f", st.portraitFNumber)
+                    )
+                    VendorTagBridge.setReq(b, VendorTagBridge.Tags.BOKEH_HDR_ENABLED, Boolean::class.java, st.hdrMode != HdrMode.OFF)
+                }
             }
             CameraMode.NIGHT -> {
-                VendorTagBridge.setReq(b, VendorTagBridge.Tags.SUPER_NIGHT_ENABLED, Boolean::class.java, true)
-                VendorTagBridge.setReq(b, VendorTagBridge.Tags.MFNR_ENABLED, Boolean::class.java, true)
-                VendorTagBridge.setReq(b, VendorTagBridge.Tags.HHT_ENABLED, Boolean::class.java, true)
+                if (forCapture) {
+                    VendorTagBridge.setReq(b, VendorTagBridge.Tags.SUPER_NIGHT_ENABLED, Boolean::class.java, true)
+                    VendorTagBridge.setReq(b, VendorTagBridge.Tags.MFNR_ENABLED, Boolean::class.java, true)
+                    VendorTagBridge.setReq(b, VendorTagBridge.Tags.HHT_ENABLED, Boolean::class.java, true)
+                }
             }
             CameraMode.AI_CAM -> {
                 VendorTagBridge.setReq(b, VendorTagBridge.Tags.AI_SCENE_ENABLED, Boolean::class.java, true)
-                VendorTagBridge.setReq(b, VendorTagBridge.Tags.LENS_DIRTY_DETECT, Boolean::class.java, true)
                 VendorTagBridge.setReq(b, VendorTagBridge.Tags.COLOR_ENHANCE_ENABLED, Boolean::class.java, true)
                 if (st.zoomRatio >= 15f) {
                     VendorTagBridge.setReq(b, VendorTagBridge.Tags.AI_MOON_EFFECT, Boolean::class.java, true)
@@ -847,7 +963,7 @@ class TucanaCameraController(private val context: Context) {
             else -> Unit
         }
 
-        if (st.hdrMode != HdrMode.OFF) {
+        if (st.hdrMode != HdrMode.OFF && st.mode != CameraMode.ULTRA_108MP) {
             VendorTagBridge.setReq(b, VendorTagBridge.Tags.HDR_CHECKER_ENABLED, Boolean::class.java, true)
             VendorTagBridge.setReq(b, VendorTagBridge.Tags.HDR_ENABLED, Boolean::class.java, st.hdrMode == HdrMode.ON)
         }
@@ -1459,6 +1575,8 @@ class TucanaCameraController(private val context: Context) {
     fun onPause() {
         zoomSwitchJob?.cancel()
         captureWatchdogJob?.cancel()
+        cameraServerRetryJob?.cancel()
+        openSettleJob?.cancel()
         pendingOpenRequest = null
         openingLock.set(false)
         if (_state.value.isRecording) {
@@ -1476,6 +1594,7 @@ class TucanaCameraController(private val context: Context) {
     fun closeSessionAndDevice() {
         runCatching { captureSession?.close() }
         captureSession = null
+        activeSessionType = SessionTypes.NORMAL
         runCatching { cameraDevice?.close() }
         cameraDevice = null
         previewSurface?.release()
@@ -1490,6 +1609,8 @@ class TucanaCameraController(private val context: Context) {
         zoomSwitchJob?.cancel()
         recordingTimerJob?.cancel()
         captureWatchdogJob?.cancel()
+        cameraServerRetryJob?.cancel()
+        openSettleJob?.cancel()
         releaseRecorder()
         closeSessionAndDevice()
         scope.cancel()

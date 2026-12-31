@@ -18,6 +18,7 @@ class SafeSessionFactory(context: Context) {
     private val prefs = context.getSharedPreferences("tucana_hal_probe_v2", Context.MODE_PRIVATE)
     private val rejectedPairs = mutableSetOf<String>()
     private val acceptedPairs = mutableSetOf<String>()
+    private val failedLogicalIds = mutableSetOf<String>()
     val logs = CopyOnWriteArrayList<SessionAttemptLog>()
 
     init {
@@ -25,6 +26,8 @@ class SafeSessionFactory(context: Context) {
             ?.let { rejectedPairs.addAll(it) }
         prefs.getStringSet("accepted_session_pairs", emptySet())
             ?.let { acceptedPairs.addAll(it) }
+        prefs.getStringSet("failed_logical_camera_ids", emptySet())
+            ?.let { failedLogicalIds.addAll(it) }
     }
 
     private fun pairKey(cameraId: String, sessionType: Int): String = "$cameraId:$sessionType"
@@ -33,10 +36,31 @@ class SafeSessionFactory(context: Context) {
     fun getAccepted(): Set<Int> = acceptedPairs.mapNotNull { it.substringAfter(':', "").toIntOrNull() }.toSet()
     fun getRejectedPairs(): Set<String> = rejectedPairs.toSet()
     fun getAcceptedPairs(): Set<String> = acceptedPairs.toSet()
+    fun getFailedLogicalCameraIds(): Set<String> = failedLogicalIds.toSet()
+
+    fun isPairRejected(cameraId: String, sessionType: Int): Boolean =
+        pairKey(cameraId, sessionType) in rejectedPairs
+
+    fun markPairRejected(cameraId: String, sessionType: Int, reason: String) {
+        if (sessionType == SessionTypes.NORMAL) return
+        val key = pairKey(cameraId, sessionType)
+        acceptedPairs.remove(key)
+        rejectedPairs.add(key)
+        persist()
+        TucanaLogger.warn("SESSION", "Blacklisted unstable pair $key", reason)
+    }
+
+    fun markLogicalCameraFailed(cameraId: String) {
+        if (failedLogicalIds.add(cameraId)) {
+            persist()
+            TucanaLogger.warn("SESSION", "Persisted failed logical camera ID=$cameraId")
+        }
+    }
 
     fun resetCache() {
         rejectedPairs.clear()
         acceptedPairs.clear()
+        failedLogicalIds.clear()
         prefs.edit().clear().apply()
     }
 
@@ -191,6 +215,7 @@ class SafeSessionFactory(context: Context) {
         prefs.edit()
             .putStringSet("rejected_session_pairs", rejectedPairs.toSet())
             .putStringSet("accepted_session_pairs", acceptedPairs.toSet())
+            .putStringSet("failed_logical_camera_ids", failedLogicalIds.toSet())
             .apply()
     }
 }
