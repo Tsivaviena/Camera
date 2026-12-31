@@ -9,7 +9,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.tucana.camera"
+        applicationId = (project.findProperty("tucanaAppId") as? String)?.takeIf { it.isNotBlank() } ?: "com.android.camera"
         minSdk = 29
         targetSdk = 35
         versionCode = 1

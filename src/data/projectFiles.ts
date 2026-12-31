@@ -17,6 +17,7 @@ import moduleProp from '../../magisk-module/module.prop?raw';
 import privAppXml from '../../magisk-module/system/etc/permissions/privapp-permissions-tucanacam.xml?raw';
 import hiddenApiXml from '../../magisk-module/system/etc/sysconfig/tucanacam-hiddenapi.xml?raw';
 import customizeSh from '../../magisk-module/customize.sh?raw';
+import postFsDataSh from '../../magisk-module/post-fs-data.sh?raw';
 
 export interface ProjectFileEntry {
   path: string;
@@ -45,4 +46,5 @@ export const PROJECT_FILES: ProjectFileEntry[] = [
   { path: 'magisk-module/system/etc/permissions/privapp-permissions-tucanacam.xml', group: 'Module Magisk', summary: 'Les 18 permissions priv-app extraites de votre analyse', content: privAppXml },
   { path: 'magisk-module/system/etc/sysconfig/tucanacam-hiddenapi.xml', group: 'Module Magisk', summary: 'Liste blanche hiddenapi pour la réflexion des vendor tags', content: hiddenApiXml },
   { path: 'magisk-module/customize.sh', group: 'Module Magisk', summary: 'Script de permissions système lors du flash Magisk', content: customizeSh },
+  { path: 'magisk-module/post-fs-data.sh', group: 'Module Magisk', summary: 'Ajoute com.tucana.camera aux listes aux/privapp pour débloquer les IDs 2..14', content: postFsDataSh },
 ];

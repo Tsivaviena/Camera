@@ -73,8 +73,15 @@ class SafeSessionFactory(context: Context) {
                     rejected.add(preferredSessionType)
                     persist()
                     recordLog(modeName, device.id, preferredSessionType, SessionTypes.NORMAL, "FALLBACK", reason)
-                    // Immediately fall back to standard public session
-                    createNormalSession(device, modeName, preferredSessionType, validSurfaces, executor, onConfigured, onFailed)
+                    val isFatalDisconnect = reason.contains("Broken pipe", ignoreCase = true) ||
+                        reason.contains("CAMERA_DISCONNECTED", ignoreCase = true) ||
+                        reason.contains("CAMERA_ERROR", ignoreCase = true)
+                    if (isFatalDisconnect) {
+                        onFailed("HAL a fermé la session ($reason) — réouverture en mode normal")
+                    } else {
+                        // Immediately fall back to standard public session on the same device
+                        createNormalSession(device, modeName, preferredSessionType, validSurfaces, executor, onConfigured, onFailed)
+                    }
                 }
             )
         } else {

@@ -74,6 +74,7 @@ fun CameraScreen(
     val context = LocalContext.current
     var showDiagnostic by remember { mutableStateOf(false) }
     var diagStatus by remember { mutableStateOf<String?>(null) }
+    var exportInProgress by remember { mutableStateOf(false) }
 
     Box(
         modifier = Modifier
@@ -226,7 +227,10 @@ fun CameraScreen(
             DiagnosticSheet(
                 controller = controller,
                 statusText = diagStatus,
+                exportBusy = exportInProgress,
                 onExport = {
+                    if (exportInProgress) return@DiagnosticSheet
+                    exportInProgress = true
                     val report = controller.getProbeReport()
                     val uri = HalCapabilityProbe.exportToDownloads(context, report)
                     diagStatus = if (uri != null) {
@@ -234,6 +238,7 @@ fun CameraScreen(
                     } else {
                         "Échec export JSON"
                     }
+                    exportInProgress = false
                 },
                 onResetCache = {
                     controller.resetHalProbeCache()
@@ -648,6 +653,7 @@ private fun RuleOfThirdsGrid(modifier: Modifier = Modifier) {
 private fun DiagnosticSheet(
     controller: TucanaCameraController,
     statusText: String?,
+    exportBusy: Boolean,
     onExport: () -> Unit,
     onResetCache: () -> Unit,
     onDismiss: () -> Unit
@@ -673,8 +679,8 @@ private fun DiagnosticSheet(
                 fontSize = 12.sp
             )
             Text(
-                "VendorTag reflection : ${if (report.vendorTagReflectionAllowed) "Autorisée" else "Bloquée (mode Public)"}",
-                color = if (report.vendorTagReflectionAllowed) TucanaColors.Ok else TucanaColors.Brass,
+                "VendorTag: ${if (report.vendorTagReflectionAllowed) "OK" else "Bloqué"} · SYSTEM_CAMERA: ${if (report.systemCameraGranted) "Accordée" else "Absente"}",
+                color = if (report.vendorTagReflectionAllowed && report.systemCameraGranted) TucanaColors.Ok else TucanaColors.Brass,
                 fontSize = 12.sp
             )
             Spacer(Modifier.height(10.dp))
@@ -685,21 +691,31 @@ private fun DiagnosticSheet(
                     .verticalScroll(rememberScrollState())
             ) {
                 Text(
-                    "Capteurs détectés (${report.cameras.size})",
+                    "IDs listés: ${report.listedCameraIds.joinToString()} · Sondés: ${report.cameras.size}",
                     color = TucanaColors.Brass,
-                    fontSize = 13.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold
                 )
                 Spacer(Modifier.height(4.dp))
-                report.cameras.forEach { cam ->
+                report.auxSystemProps.forEach { (k, v) ->
                     Text(
-                        text = "ID ${cam.id} · role ${cam.roleId} · ${cam.lensKind.name} · ${cam.focalLengthMm}mm · ${cam.pixelArraySize.width}x${cam.pixelArraySize.height}",
+                        text = "$k = ${if (v.isBlank()) "(vide)" else v}",
+                        color = TucanaColors.TextSecondary,
+                        fontSize = 10.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                report.cameras.forEach { cam ->
+                    val tag = if (cam.listedInIdList) "LISTÉ" else "CACHÉ"
+                    Text(
+                        text = "[$tag] ID ${cam.id} · role ${cam.roleId} · ${cam.lensKind.name} · ${cam.focalLengthMm}mm · ${cam.pixelArraySize.width}x${cam.pixelArraySize.height}",
                         color = TucanaColors.TextPrimary,
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace
                     )
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(10.dp))
                 Text(
                     "Sessions acceptées : ${report.acceptedSessionTypes.sorted().joinToString()}",
                     color = TucanaColors.Ok,
@@ -712,7 +728,7 @@ private fun DiagnosticSheet(
                     fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace
                 )
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(10.dp))
                 report.recentLogs.take(12).forEach { log ->
                     Text(
                         text = "[${log.status}] ${log.mode} req=${log.requestedSessionType} → ${log.actualSessionType}: ${log.detail}",
@@ -731,10 +747,11 @@ private fun DiagnosticSheet(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 Button(
                     onClick = onExport,
+                    enabled = !exportBusy,
                     colors = ButtonDefaults.buttonColors(containerColor = TucanaColors.Brass),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("Exporter JSON", color = TucanaColors.Bg, fontSize = 12.sp)
+                    Text(if (exportBusy) "Export..." else "Exporter JSON", color = TucanaColors.Bg, fontSize = 12.sp)
                 }
                 Button(
                     onClick = onResetCache,

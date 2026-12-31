@@ -264,19 +264,29 @@ class TucanaCameraController(private val context: Context) {
 
     fun clearMessage() = _state.update { it.copy(lastCaptureMessage = null, errorMessage = null) }
 
-    fun getProbeReport(): ProbeReport = HalCapabilityProbe.buildReport(devices, sessionFactory)
+    fun getProbeReport(): ProbeReport = HalCapabilityProbe.buildReport(context, devices, sessionFactory)
 
     fun resetHalProbeCache() {
         sessionFactory.resetCache()
         openCameraForCurrentState()
     }
 
-    private fun preferredSessionTypeForMode(mode: CameraMode): Int {
+    private fun preferredSessionTypeForMode(mode: CameraMode, targetCameraId: String = _state.value.activeCameraId): Int {
         if (_state.value.isFrontCamera) {
             return if (mode == CameraMode.ULTRA_108MP) SessionTypes.ULTRA_PIXEL_SELF else SessionTypes.MIUI_FRONT
         }
         return when (mode) {
             CameraMode.VIDEO -> if (_state.value.eisEnabled) SessionTypes.VIDEO_SUPEREIS else SessionTypes.VIDEO
+            CameraMode.PORTRAIT -> {
+                // Only send ALGO_UP_DUAL_BOKEH on actual logical bokeh devices (7 or 9);
+                // sending 36864 on camera 0 causes Broken pipe (-32) on Tucana CamX HAL.
+                if (targetCameraId == "7" || targetCameraId == "9") SessionTypes.ALGO_UP_DUAL_BOKEH
+                else SessionTypes.MIUI_BACK
+            }
+            CameraMode.AI_CAM -> {
+                if (targetCameraId == "6" || targetCameraId == "10") SessionTypes.ALGO_UP_SAT
+                else SessionTypes.MIUI_BACK
+            }
             else -> mode.preferredSessionType
         }
     }
@@ -308,7 +318,7 @@ class TucanaCameraController(private val context: Context) {
         if (devices.isEmpty()) return
         val st = _state.value
         val targetId = pickTargetCameraId(st)
-        openSpecificCamera(targetId, preferredSessionTypeForMode(st.mode))
+        openSpecificCamera(targetId, preferredSessionTypeForMode(st.mode, targetId))
     }
 
     @SuppressLint("MissingPermission")
@@ -419,6 +429,14 @@ class TucanaCameraController(private val context: Context) {
             },
             onFailed = { reason ->
                 _state.update { it.copy(errorMessage = reason) }
+                if (preferredSessionType != SessionTypes.NORMAL &&
+                    (reason.contains("Broken pipe", ignoreCase = true) || reason.contains("CAMERA_DISCONNECTED", ignoreCase = true))
+                ) {
+                    scope.launch {
+                        delay(250L)
+                        openSpecificCamera(device.id, SessionTypes.NORMAL)
+                    }
+                }
             }
         )
     }

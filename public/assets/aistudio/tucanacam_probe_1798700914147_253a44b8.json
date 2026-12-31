@@ -1,0 +1,89 @@
+{
+  "deviceModel": "Xiaomi MiCC9 Pro (tucana)",
+  "androidVersion": "16",
+  "sdkInt": 36,
+  "vendorTagReflectionAllowed": true,
+  "generatedAtMs": 1798700914146,
+  "cameras": [
+    {
+      "id": "0",
+      "roleId": 0,
+      "logicalCameraType": 0,
+      "lensKind": "MAIN",
+      "focalMm": 6.74,
+      "aperture": 1.69,
+      "pixelArray": "6016x4512",
+      "maxJpeg": "4032x3024",
+      "maxDigitalZoom": 10,
+      "dfovDeg": 83.50303,
+      "equiv35mm": 24.236784,
+      "hasOis": true,
+      "hasFlash": true,
+      "supportsRaw": true,
+      "supportsQcfaTag": false,
+      "isoRange": "[100, 3200]",
+      "exposureRangeNs": "[84120, 32000980320]"
+    },
+    {
+      "id": "1",
+      "roleId": 1,
+      "logicalCameraType": 0,
+      "lensKind": "FRONT",
+      "focalMm": 3.85,
+      "aperture": 2,
+      "pixelArray": "3280x2464",
+      "maxJpeg": "3280x2464",
+      "maxDigitalZoom": 10,
+      "dfovDeg": 80.89167,
+      "equiv35mm": 25.377892,
+      "hasOis": false,
+      "hasFlash": false,
+      "supportsRaw": true,
+      "supportsQcfaTag": false,
+      "isoRange": "[100, 3200]",
+      "exposureRangeNs": "[72288, 359536416]"
+    }
+  ],
+  "acceptedSessionTypes": [
+    32769
+  ],
+  "rejectedSessionTypes": [],
+  "recentLogs": [
+    {
+      "mode": "FILTERS",
+      "cameraId": "0",
+      "requestedSessionType": 32769,
+      "actualSessionType": 32769,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798700910289
+    },
+    {
+      "mode": "PORTRAIT",
+      "cameraId": "0",
+      "requestedSessionType": 36864,
+      "actualSessionType": 0,
+      "status": "ERROR",
+      "detail": "CameraAccessException: CAMERA_DISCONNECTED (2): checkPidStatus:2748: The camera device has been disconnected",
+      "timestampMs": 1798700895306
+    },
+    {
+      "mode": "PORTRAIT",
+      "cameraId": "0",
+      "requestedSessionType": 36864,
+      "actualSessionType": 0,
+      "status": "FALLBACK",
+      "detail": "CameraAccessException: CAMERA_ERROR (3): endConfigure:884: Camera 0: Error configuring streams: Broken pipe (-32)",
+      "timestampMs": 1798700895295
+    },
+    {
+      "mode": "PHOTO",
+      "cameraId": "0",
+      "requestedSessionType": 32769,
+      "actualSessionType": 32769,
+      "status": "HAL_OK",
+      "detail": "Accepté par la HAL",
+      "timestampMs": 1798700841034
+    }
+  ]
+}

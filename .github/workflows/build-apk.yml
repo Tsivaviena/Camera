@@ -7,6 +7,12 @@ on:
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:
+    inputs:
+      application_id:
+        description: 'Package Android cible (ex. com.android.camera ou org.codeaurora.snapcam)'
+        required: false
+        default: 'com.android.camera'
+        type: string
 
 jobs:
   build-android:
@@ -38,11 +44,18 @@ jobs:
           gradle-version: '8.11.1'
 
       - name: Build Debug & Release APKs
-        run: gradle assembleDebug assembleRelease --no-daemon
+        env:
+          APP_ID: ${{ github.event.inputs.application_id || 'com.android.camera' }}
+        run: gradle assembleDebug assembleRelease -PtucanaAppId="${APP_ID}" --no-daemon
 
       - name: Package Magisk Module Zip
         working-directory: ${{ github.workspace }}
+        env:
+          APP_ID: ${{ github.event.inputs.application_id || 'com.android.camera' }}
         run: |
+          sed -i "s/package=\"[^\"]*\"/package=\"${APP_ID}\"/g" magisk-module/system/etc/permissions/privapp-permissions-tucanacam.xml
+          sed -i "s/package=\"[^\"]*\"/package=\"${APP_ID}\"/g" magisk-module/system/etc/sysconfig/tucanacam-hiddenapi.xml
+          sed -i "s/^PKG=\".*\"/PKG=\"${APP_ID}\"/" magisk-module/post-fs-data.sh
           mkdir -p magisk-module/system/priv-app/TucanaCam
           cp android-app/app/build/outputs/apk/debug/app-debug.apk magisk-module/system/priv-app/TucanaCam/TucanaCam.apk
           cd magisk-module && zip -r ../tucanacam-magisk.zip . -x "*.DS_Store"

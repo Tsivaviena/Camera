@@ -21,19 +21,40 @@ object TucanaInventory {
     const val ZOOM_PUBLIC_MAX = 10.0f
     const val ZOOM_SAT_MAX = 50.0f
 
+    var lastListedCameraIds: List<String> = emptyList()
+        private set
+    var lastHiddenProbeErrors: Map<String, String> = emptyMap()
+        private set
+
     fun scan(cameraManager: CameraManager): List<CamDeviceInfo> {
         VendorTagBridge.probeReflection()
-        val ids = runCatching { cameraManager.cameraIdList }.getOrDefault(emptyArray())
-        val rawInfos = ids.mapNotNull { id ->
-            runCatching {
+        val listedIds = runCatching { cameraManager.cameraIdList }.getOrDefault(emptyArray()).toList()
+        lastListedCameraIds = listedIds
+
+        val probeSet = LinkedHashSet<String>()
+        probeSet.addAll(listedIds)
+        // Always probe Tucana IDs 0..14 directly in case cameraserver filters cameraIdList
+        for (i in 0..14) probeSet.add(i.toString())
+
+        val hiddenErrors = LinkedHashMap<String, String>()
+        val rawInfos = probeSet.mapNotNull { id ->
+            val inList = id in listedIds
+            val attempt = runCatching {
                 val c = cameraManager.getCameraCharacteristics(id)
-                buildInfo(id, c)
-            }.getOrNull()
+                buildInfo(id, c, listedInIdList = inList)
+            }
+            attempt.onFailure { t ->
+                if (!inList) {
+                    hiddenErrors[id] = "${t.javaClass.simpleName}: ${t.message ?: "refusé"}"
+                }
+            }
+            attempt.getOrNull()
         }
+        lastHiddenProbeErrors = hiddenErrors
         return classifyWithHeuristics(rawInfos)
     }
 
-    private fun buildInfo(id: String, c: CameraCharacteristics): CamDeviceInfo {
+    private fun buildInfo(id: String, c: CameraCharacteristics, listedInIdList: Boolean): CamDeviceInfo {
         val role = VendorTagBridge.getChar(
             c,
             VendorTagBridge.Tags.CAMERA_ROLE_ID,
@@ -46,11 +67,9 @@ object TucanaInventory {
             Byte::class.java
         )?.toInt() ?: 0
 
-        val qcfaSupported = VendorTagBridge.getChar(
-            c,
-            VendorTagBridge.Tags.IS_QCFA_SENSOR,
-            Boolean::class.java
-        ) ?: false
+        val qcfaSupported = (VendorTagBridge.getChar(c, VendorTagBridge.Tags.IS_QCFA_SENSOR, Boolean::class.java) == true) ||
+            (VendorTagBridge.getChar(c, VendorTagBridge.Tags.IS_QCFA_SENSOR, Byte::class.java)?.toInt() == 1) ||
+            (VendorTagBridge.getChar(c, VendorTagBridge.Tags.IS_QCFA_SENSOR, Int::class.java) == 1)
 
         val facing = c.get(CameraCharacteristics.LENS_FACING)
             ?: CameraCharacteristics.LENS_FACING_BACK
@@ -103,7 +122,8 @@ object TucanaInventory {
             availableFpsRanges = fpsRanges,
             maxJpegSize = maxJpeg,
             dfovDeg = dfovDeg,
-            equiv35mm = equiv35
+            equiv35mm = equiv35,
+            listedInIdList = listedInIdList
         )
     }
 

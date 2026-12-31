@@ -8,7 +8,7 @@ import {
 } from '../utils/tucanaOptics';
 
 export function DeployView() {
-  const [pkg, setPkg] = useState('com.tucana.camera');
+  const [pkg, setPkg] = useState('com.android.camera');
   const [version, setVersion] = useState('1.0.0');
   const [previewTab, setPreviewTab] = useState<'privapp' | 'hiddenapi' | 'prop'>('privapp');
   const [copied, setCopied] = useState(false);

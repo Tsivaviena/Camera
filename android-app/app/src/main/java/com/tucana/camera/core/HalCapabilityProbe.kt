@@ -2,24 +2,53 @@ package com.tucana.camera.core
 
 import android.content.ContentValues
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.core.content.ContextCompat
 import org.json.JSONArray
 import org.json.JSONObject
 
 object HalCapabilityProbe {
 
+    private fun readSystemProp(key: String): String {
+        return runCatching {
+            val cls = Class.forName("android.os.SystemProperties")
+            val m = cls.getMethod("get", String::class.java, String::class.java)
+            (m.invoke(null, key, "") as? String).orEmpty()
+        }.getOrDefault("")
+    }
+
     fun buildReport(
+        context: Context,
         devices: List<CamDeviceInfo>,
         sessionFactory: SafeSessionFactory
     ): ProbeReport {
+        val sysCamGranted = ContextCompat.checkSelfPermission(
+            context,
+            "android.permission.SYSTEM_CAMERA"
+        ) == PackageManager.PERMISSION_GRANTED
+
+        val props = linkedMapOf(
+            "vendor.camera.aux.packagelist" to readSystemProp("vendor.camera.aux.packagelist"),
+            "persist.vendor.camera.privapp.list" to readSystemProp("persist.vendor.camera.privapp.list"),
+            "camera.aux.packagelist" to readSystemProp("camera.aux.packagelist"),
+            "vendor.camera.aux.packageblacklist" to readSystemProp("vendor.camera.aux.packageblacklist"),
+            "vendor.camera.remapid" to readSystemProp("vendor.camera.remapid")
+        )
+
         return ProbeReport(
             deviceModel = "${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE})",
             androidVersion = Build.VERSION.RELEASE ?: "unknown",
             sdkInt = Build.VERSION.SDK_INT,
+            packageName = context.packageName,
             vendorTagReflectionAllowed = VendorTagBridge.isReflectionAvailable,
+            systemCameraGranted = sysCamGranted,
+            listedCameraIds = TucanaInventory.lastListedCameraIds,
+            auxSystemProps = props,
+            hiddenIdProbeErrors = TucanaInventory.lastHiddenProbeErrors,
             cameras = devices,
             rejectedSessionTypes = sessionFactory.getRejected(),
             acceptedSessionTypes = sessionFactory.getAccepted(),
@@ -32,13 +61,19 @@ object HalCapabilityProbe {
         root.put("deviceModel", report.deviceModel)
         root.put("androidVersion", report.androidVersion)
         root.put("sdkInt", report.sdkInt)
+        root.put("packageName", report.packageName)
         root.put("vendorTagReflectionAllowed", report.vendorTagReflectionAllowed)
+        root.put("systemCameraGranted", report.systemCameraGranted)
+        root.put("listedCameraIds", JSONArray(report.listedCameraIds))
+        root.put("auxSystemProps", JSONObject(report.auxSystemProps))
+        root.put("hiddenIdProbeErrors", JSONObject(report.hiddenIdProbeErrors))
         root.put("generatedAtMs", report.generatedAtMs)
 
         val camerasArr = JSONArray()
         report.cameras.forEach { c ->
             camerasArr.put(JSONObject().apply {
                 put("id", c.id)
+                put("listedInIdList", c.listedInIdList)
                 put("roleId", c.roleId)
                 put("logicalCameraType", c.logicalCameraType)
                 put("lensKind", c.lensKind.name)

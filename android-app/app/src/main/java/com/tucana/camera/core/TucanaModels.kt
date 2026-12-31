@@ -133,7 +133,8 @@ data class CamDeviceInfo(
     val availableFpsRanges: List<Range<Int>>,
     val maxJpegSize: Size?,
     val dfovDeg: Float,
-    val equiv35mm: Float
+    val equiv35mm: Float,
+    val listedInIdList: Boolean = true
 ) {
     val isStandalone: Boolean
         get() = logicalCameraType == 0
@@ -184,7 +185,12 @@ data class ProbeReport(
     val deviceModel: String,
     val androidVersion: String,
     val sdkInt: Int,
+    val packageName: String,
     val vendorTagReflectionAllowed: Boolean,
+    val systemCameraGranted: Boolean,
+    val listedCameraIds: List<String>,
+    val auxSystemProps: Map<String, String>,
+    val hiddenIdProbeErrors: Map<String, String>,
     val cameras: List<CamDeviceInfo>,
     val rejectedSessionTypes: Set<Int>,
     val acceptedSessionTypes: Set<Int>,
