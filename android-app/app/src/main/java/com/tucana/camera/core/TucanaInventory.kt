@@ -55,7 +55,12 @@ object TucanaInventory {
     }
 
     private fun buildInfo(id: String, c: CameraCharacteristics, listedInIdList: Boolean): CamDeviceInfo {
-        val role = VendorTagBridge.getChar(
+        val rolesArray = VendorTagBridge.getChar(
+            c,
+            VendorTagBridge.Tags.CAMERA_ROLE_IDS,
+            IntArray::class.java
+        )
+        val role = rolesArray?.firstOrNull() ?: VendorTagBridge.getChar(
             c,
             VendorTagBridge.Tags.CAMERA_ROLE_ID,
             Int::class.java
@@ -67,7 +72,15 @@ object TucanaInventory {
             Byte::class.java
         )?.toInt() ?: 0
 
-        val qcfaSupported = (VendorTagBridge.getChar(c, VendorTagBridge.Tags.IS_QCFA_SENSOR, Boolean::class.java) == true) ||
+        // ETAPE1 §1.3: real HAL exposes org.codeaurora.qcamera3.quadra_cfa.is_qcfa_sensor (Byte = 1)
+        val qtiQcfaByte = VendorTagBridge.getChar(
+            c,
+            VendorTagBridge.Tags.QTI_IS_QCFA_SENSOR,
+            Byte::class.java
+        )?.toInt() ?: -1
+
+        val qcfaSupported = (qtiQcfaByte == 1) ||
+            (VendorTagBridge.getChar(c, VendorTagBridge.Tags.IS_QCFA_SENSOR, Boolean::class.java) == true) ||
             (VendorTagBridge.getChar(c, VendorTagBridge.Tags.IS_QCFA_SENSOR, Byte::class.java)?.toInt() == 1) ||
             (VendorTagBridge.getChar(c, VendorTagBridge.Tags.IS_QCFA_SENSOR, Int::class.java) == 1)
 
@@ -82,15 +95,29 @@ object TucanaInventory {
         val activeRect = c.get(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE)
             ?: Rect(0, 0, pixelArray.width, pixelArray.height)
         val maxZoom = c.get(CameraCharacteristics.SCALER_AVAILABLE_MAX_DIGITAL_ZOOM) ?: 10.0f
+        val zoomRange = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            c.get(CameraCharacteristics.CONTROL_ZOOM_RATIO_RANGE)
+        } else null
         val minFocus = c.get(CameraCharacteristics.LENS_INFO_MINIMUM_FOCUS_DISTANCE) ?: 0.0f
+        val afModes = c.get(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES)?.toList().orEmpty()
         val oisModes = c.get(CameraCharacteristics.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION)
         val hasOis = oisModes?.contains(CameraCharacteristics.LENS_OPTICAL_STABILIZATION_MODE_ON) == true
         val hasFlash = c.get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
         val caps = c.get(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES) ?: IntArray(0)
         val supportsRaw = caps.contains(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_RAW)
+        val supportsHighSpeed = caps.contains(CameraCharacteristics.REQUEST_AVAILABLE_CAPABILITIES_CONSTRAINED_HIGH_SPEED_VIDEO)
         val map = c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
-        val jpegSizes = runCatching { map?.getOutputSizes(ImageFormat.JPEG) }.getOrNull()
-        val maxJpeg = jpegSizes?.maxByOrNull { it.width.toLong() * it.height.toLong() }
+        val jpegSizes = runCatching { map?.getOutputSizes(ImageFormat.JPEG) }.getOrNull().orEmpty()
+            .sortedByDescending { it.width.toLong() * it.height.toLong() }
+        val maxJpeg = jpegSizes.firstOrNull()
+        val jpegSummary = jpegSizes.take(6).map { "${it.width}x${it.height}" }
+
+        val qcfaConfigs = VendorTagBridge.getChar(c, VendorTagBridge.Tags.QCFA_STREAM_CONFIGS, IntArray::class.java)
+        val xiaomiConfigs = VendorTagBridge.getChar(c, VendorTagBridge.Tags.XIAOMI_STREAM_CONFIGS, IntArray::class.java)
+        val qcfaMaxJpeg = parseMaxOutputSize(qcfaConfigs, ImageFormat.JPEG)
+            ?: parseMaxOutputSize(qcfaConfigs, ImageFormat.YUV_420_888)
+        val xiaomiMaxJpeg = parseMaxOutputSize(xiaomiConfigs, ImageFormat.JPEG)
+
         val isoRange = c.get(CameraCharacteristics.SENSOR_INFO_SENSITIVITY_RANGE)
         val expRange = c.get(CameraCharacteristics.SENSOR_INFO_EXPOSURE_TIME_RANGE)
         val fpsRanges = c.get(CameraCharacteristics.CONTROL_AE_AVAILABLE_TARGET_FPS_RANGES)?.toList().orEmpty()
@@ -112,19 +139,53 @@ object TucanaInventory {
             pixelArraySize = pixelArray,
             activeArrayRect = activeRect,
             maxDigitalZoom = maxZoom,
+            zoomRatioMin = zoomRange?.lower ?: 1.0f,
+            zoomRatioMax = zoomRange?.upper ?: maxZoom,
             minFocusDistance = minFocus,
+            availableAfModes = afModes,
             hasOis = hasOis,
             hasFlash = hasFlash,
             supportsRaw = supportsRaw,
+            supportsHighSpeed = supportsHighSpeed,
             supportsQcfaTag = qcfaSupported,
+            qtiQcfaValue = qtiQcfaByte,
             isoRange = isoRange,
             exposureRangeNs = expRange,
             availableFpsRanges = fpsRanges,
             maxJpegSize = maxJpeg,
+            jpegSizesSummary = jpegSummary,
+            qcfaMaxJpegSize = qcfaMaxJpeg,
+            xiaomiMaxJpegSize = xiaomiMaxJpeg,
             dfovDeg = dfovDeg,
             equiv35mm = equiv35,
             listedInIdList = listedInIdList
         )
+    }
+
+    /**
+     * Parses Qualcomm/Xiaomi int[] stream configuration arrays:
+     * quadruplets [format, width, height, input(1)/output(0)].
+     */
+    private fun parseMaxOutputSize(raw: IntArray?, targetFormat: Int): Size? {
+        if (raw == null || raw.size < 4) return null
+        var best: Size? = null
+        var bestArea = 0L
+        var i = 0
+        while (i + 3 < raw.size) {
+            val fmt = raw[i]
+            val w = raw[i + 1]
+            val h = raw[i + 2]
+            val isInput = raw[i + 3]
+            if (isInput == 0 && (fmt == targetFormat || targetFormat == ImageFormat.JPEG && fmt == 33)) {
+                val area = w.toLong() * h.toLong()
+                if (w > 0 && h > 0 && area > bestArea) {
+                    bestArea = area
+                    best = Size(w, h)
+                }
+            }
+            i += 4
+        }
+        return best
     }
 
     private fun mapRoleToLens(role: Int, facing: Int): LensKind = when (role) {

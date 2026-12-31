@@ -53,7 +53,7 @@ export interface CameraModeSpec {
 }
 
 export const TUCANA_DEVICES: TucanaDevice[] = [
-  { id: '0', roleId: 0, logicalType: 0, facing: 'BACK', label: 'Main (Wide)', sensor: 'Samsung S5KHMX 108 MP', baseLens: 'MAIN', focalMm: 6.74, aperture: 1.69, physW: 9.6256, physH: 7.2192, pixelW: 6016, pixelH: 4512, maxZoom: 10, hasOis: false, notes: '27 MP binned exposé en standard ; 108 MP via QCFA' },
+  { id: '0', roleId: 0, logicalType: 0, facing: 'BACK', label: 'Main (Wide)', sensor: 'Samsung S5KHMX 108 MP', baseLens: 'MAIN', focalMm: 6.74, aperture: 1.69, physW: 9.6256, physH: 7.2192, pixelW: 6016, pixelH: 4512, maxZoom: 10, hasOis: true, notes: 'OIS matériel confirmé ; 12 MP JPEG standard exposé (4032×3024), 108 MP via QCFA' },
   { id: '1', roleId: 1, logicalType: 0, facing: 'FRONT', label: 'Front', sensor: 'Samsung S5KGD1 32 MP', baseLens: 'FRONT', focalMm: 3.85, aperture: 2.0, physW: 5.248, physH: 3.9424, pixelW: 3280, pixelH: 2464, maxZoom: 10, hasOis: false, notes: '8 MP binned exposé ; miroir et écran blanc selfie' },
   { id: '2', roleId: 20, logicalType: 0, facing: 'BACK', label: 'Télé 2x', sensor: 'Samsung S5K2L7 12 MP', baseLens: 'TELE_2X', focalMm: 8.16, aperture: 2.0, physW: 5.6448, physH: 4.2336, pixelW: 4032, pixelH: 3024, maxZoom: 10, hasOis: false, notes: 'Focale portrait idéale (plage 2x à 3.7x)' },
   { id: '3', roleId: 21, logicalType: 0, facing: 'BACK', label: 'Ultra Grand-Angle', sensor: 'Sony IMX350 20 MP', baseLens: 'UW', focalMm: 2.35, aperture: 2.2, physW: 5.184, physH: 3.88, pixelW: 5184, pixelH: 3880, maxZoom: 10, hasOis: false, notes: 'Distorsion corrigeable en HAL (LDC)' },
@@ -78,8 +78,8 @@ export const CAMERA_MODES: CameraModeSpec[] = [
     deviceId: '0 (Main)',
     sessionType: 32775,
     sessionName: 'QCFA',
-    halTags: ['xiaomi.remosaic.enabled', 'xiaomi.superResolution.enabled', 'com.xiaomi.qcfa.supported'],
-    publicFallback: 'Capture native maximale 27 MP (6016×4512 JPEG binned) sans promettre de faux 108 MP.',
+    halTags: ['org.codeaurora.qcamera3.quadra_cfa.is_qcfa_sensor', 'xiaomi.remosaic.enabled', 'xiaomi.superResolution.enabled'],
+    publicFallback: 'Capture standard maximale exposée par la HAL (4032×3024 JPEG sur ID 0 si QCFA refusé).',
     crashGuard: 'SafeSessionFactory teste 32775 une seule fois ; en cas de refus, bascule en SESSION_TYPE_NORMAL (0) et mémorise le refus.',
     verificationStatus: 'À tester sur ROM',
     summary: 'Tente le remosaic matériel S5KHMX en session QCFA si le module Magisk et la HAL l’acceptent.',
@@ -182,7 +182,7 @@ export const CAMERA_MODES: CameraModeSpec[] = [
     deviceId: '6 (SAT) ou 3 / 0 / 2 / 5',
     sessionType: 36866,
     sessionName: 'ALGO_UP_SAT',
-    halTags: ['xiaomi.sat.targetzoom', 'xiaomi.satIsZooming.satIsZooming', 'xiaomi.smoothTransition.masterCameraId'],
+    halTags: ['xiaomi.sat.targetzoom', 'xiaomi.satIsZooming.satIsZooming', 'xiaomi.smoothTransition.enabled', 'xiaomi.smoothTransition.fallback', 'xiaomi.capturefusion.isFusionOn'],
     publicFallback: 'Bascule automatique aux seuils optiques Tucana : UW (≤0.99x), Main (1–1.99x), Télé 2x (2–3.69x), Télé 5x (≥3.7x jusqu’à 10x).',
     crashGuard: 'Debounce 90 ms + verrou atomique openingLock lors des changements de capteur pour empêcher tout crash CameraDevice.',
     verificationStatus: 'À tester sur ROM',

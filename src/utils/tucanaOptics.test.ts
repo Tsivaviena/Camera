@@ -13,6 +13,7 @@ test('Tucana inventory contains 15 HAL devices and 6 standalone physical lenses'
   assert.equal(TUCANA_DEVICES.length, 15);
   const standalone = TUCANA_DEVICES.filter((d) => d.logicalType === 0);
   assert.equal(standalone.length, 6);
+  assert.equal(standalone.find((d) => d.id === '0')?.hasOis, true);
   assert.equal(standalone.find((d) => d.id === '5')?.hasOis, true);
 });
 

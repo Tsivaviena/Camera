@@ -330,10 +330,27 @@ class TucanaCameraController(private val context: Context) {
         closeSessionAndDevice()
 
         val devInfo = devices.firstOrNull { it.id == cameraId }
+        val supportsAf = devInfo?.availableAfModes?.any { it != 0 } ?: true
+        val isoMin = devInfo?.isoRange?.lower ?: 100
+        val isoMax = devInfo?.isoRange?.upper ?: 3200
+        val expMin = devInfo?.exposureRangeNs?.lower ?: 100_000L
+        val expMax = devInfo?.exposureRangeNs?.upper ?: 32_000_000_000L
+        val minFocus = devInfo?.minFocusDistance ?: 0f
         _state.update {
             it.copy(
                 activeCameraId = cameraId,
                 activeLens = devInfo?.lensKind ?: it.activeLens,
+                activeSensorSupportsRaw = devInfo?.supportsRaw == true,
+                activeSensorSupportsAf = supportsAf,
+                activeSensorIsoMin = isoMin,
+                activeSensorIsoMax = isoMax.coerceAtLeast(isoMin + 1),
+                activeSensorExposureMinNs = expMin.coerceAtLeast(1_000L),
+                activeSensorExposureMaxNs = expMax.coerceAtLeast(expMin + 1_000L),
+                activeSensorMinFocusDistance = minFocus,
+                proParams = it.proParams.copy(
+                    captureRaw = it.proParams.captureRaw && (devInfo?.supportsRaw == true),
+                    autoFocus = if (!supportsAf || minFocus <= 0f) true else it.proParams.autoFocus
+                ),
                 errorMessage = null
             )
         }
@@ -369,7 +386,11 @@ class TucanaCameraController(private val context: Context) {
         }
     }
 
-    private fun createPreviewSession(device: CameraDevice, preferredSessionType: Int) {
+    private fun createPreviewSession(
+        device: CameraDevice,
+        preferredSessionType: Int,
+        forceStandardJpeg: Boolean = false
+    ) {
         val texture = previewTextureView?.surfaceTexture ?: return
         val devInfo = devices.firstOrNull { it.id == device.id }
         val previewSize = choosePreviewSize(devInfo)
@@ -377,9 +398,20 @@ class TucanaCameraController(private val context: Context) {
         previewSurface?.release()
         previewSurface = Surface(texture)
 
-        val jpegSize = devInfo?.maxJpegSize ?: Size(4000, 3000)
+        val fallbackJpeg = devInfo?.maxJpegSize ?: Size(4000, 3000)
+        val jpegSize = if (!forceStandardJpeg && _state.value.mode == CameraMode.ULTRA_108MP) {
+            devInfo?.qcfaMaxJpegSize ?: devInfo?.xiaomiMaxJpegSize ?: fallbackJpeg
+        } else {
+            fallbackJpeg
+        }
+        val usingExtendedJpeg = jpegSize.width != fallbackJpeg.width || jpegSize.height != fallbackJpeg.height
+
         jpegReader?.close()
-        jpegReader = ImageReader.newInstance(jpegSize.width, jpegSize.height, ImageFormat.JPEG, 4).apply {
+        jpegReader = runCatching {
+            ImageReader.newInstance(jpegSize.width, jpegSize.height, ImageFormat.JPEG, 4)
+        }.getOrElse {
+            ImageReader.newInstance(fallbackJpeg.width, fallbackJpeg.height, ImageFormat.JPEG, 4)
+        }.apply {
             setOnImageAvailableListener({ reader ->
                 val image = reader.acquireNextImage() ?: return@setOnImageAvailableListener
                 try {
@@ -397,17 +429,21 @@ class TucanaCameraController(private val context: Context) {
         if (_state.value.mode == CameraMode.PRO && devInfo?.supportsRaw == true && _state.value.proParams.captureRaw) {
             val rawSize = devInfo.pixelArraySize
             rawReader?.close()
-            rawReader = ImageReader.newInstance(rawSize.width, rawSize.height, ImageFormat.RAW_SENSOR, 2).apply {
-                setOnImageAvailableListener({ reader ->
-                    val image = reader.acquireNextImage() ?: return@setOnImageAvailableListener
-                    try {
-                        saveRawDng(device.id, image)
-                    } finally {
-                        image.close()
-                    }
-                }, backgroundHandler)
+            runCatching {
+                ImageReader.newInstance(rawSize.width, rawSize.height, ImageFormat.RAW_SENSOR, 2).apply {
+                    setOnImageAvailableListener({ reader ->
+                        val image = reader.acquireNextImage() ?: return@setOnImageAvailableListener
+                        try {
+                            saveRawDng(device.id, image)
+                        } finally {
+                            image.close()
+                        }
+                    }, backgroundHandler)
+                }
+            }.getOrNull()?.let { reader ->
+                rawReader = reader
+                surfaces.add(reader.surface)
             }
-            surfaces.add(rawReader!!.surface)
         }
 
         sessionFactory.createSessionSafe(
@@ -424,10 +460,18 @@ class TucanaCameraController(private val context: Context) {
                 } else {
                     "HAL session $actualType"
                 }
-                _state.update { it.copy(activePipelineLabel = label) }
+                val sizeTag = if (usingExtendedJpeg && !forceStandardJpeg) " · ${jpegSize.width}×${jpegSize.height}" else ""
+                _state.update { it.copy(activePipelineLabel = "$label$sizeTag") }
                 startRepeatingPreview(device, session)
             },
             onFailed = { reason ->
+                if (usingExtendedJpeg && !forceStandardJpeg && cameraDevice === device &&
+                    !reason.contains("CAMERA_DISCONNECTED", ignoreCase = true) &&
+                    !reason.contains("CAMERA_ERROR", ignoreCase = true)
+                ) {
+                    createPreviewSession(device, preferredSessionType, forceStandardJpeg = true)
+                    return@createSessionSafe
+                }
                 _state.update { it.copy(errorMessage = reason) }
                 if (preferredSessionType != SessionTypes.NORMAL &&
                     (reason.contains("Broken pipe", ignoreCase = true) || reason.contains("CAMERA_DISCONNECTED", ignoreCase = true))
@@ -471,10 +515,10 @@ class TucanaCameraController(private val context: Context) {
     private fun applyZoomToRepeatingRequest(zoomRatio: Float, usingSat: Boolean) {
         val b = previewBuilder ?: return
         val session = captureSession ?: return
+        val info = devices.firstOrNull { it.id == cameraDevice?.id }
         runCatching {
             if (usingSat) {
-                VendorTagBridge.setReq(b, VendorTagBridge.Tags.SAT_IS_ZOOMING, Boolean::class.java, true)
-                VendorTagBridge.setReq(b, VendorTagBridge.Tags.SAT_TARGET_ZOOM, Float::class.java, zoomRatio)
+                applySatZoomTags(b, zoomRatio, info)
             } else {
                 applyDigitalZoom(b, zoomRatio)
             }
@@ -482,16 +526,31 @@ class TucanaCameraController(private val context: Context) {
         }
     }
 
+    private fun applySatZoomTags(b: CaptureRequest.Builder, zoomRatio: Float, info: CamDeviceInfo?) {
+        VendorTagBridge.setReq(b, VendorTagBridge.Tags.ST_ENABLED, Boolean::class.java, true)
+        VendorTagBridge.setReq(b, VendorTagBridge.Tags.ST_FALLBACK, Boolean::class.java, true)
+        VendorTagBridge.setReq(b, VendorTagBridge.Tags.SAT_FUSION_ON, Boolean::class.java, true)
+        VendorTagBridge.setReq(b, VendorTagBridge.Tags.SAT_IS_ZOOMING, Boolean::class.java, true)
+        VendorTagBridge.setReq(b, VendorTagBridge.Tags.SAT_TARGET_ZOOM, Float::class.java, zoomRatio)
+        // Only write CONTROL_ZOOM_RATIO when inside the HAL-advertised range (logical IDs start at 1.0f)
+        if (info != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && zoomRatio >= info.zoomRatioMin) {
+            runCatching {
+                b.set(CaptureRequest.CONTROL_ZOOM_RATIO, zoomRatio.coerceIn(info.zoomRatioMin, info.zoomRatioMax))
+            }
+        }
+    }
+
     private fun applyDigitalZoom(b: CaptureRequest.Builder, zoom: Float) {
         val info = devices.firstOrNull { it.id == cameraDevice?.id } ?: return
-        val safeZoom = zoom.coerceIn(1.0f, info.maxDigitalZoom)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val safeRatio = zoom.coerceIn(info.zoomRatioMin, info.zoomRatioMax)
             val applied = runCatching {
-                b.set(CaptureRequest.CONTROL_ZOOM_RATIO, safeZoom)
+                b.set(CaptureRequest.CONTROL_ZOOM_RATIO, safeRatio)
                 true
             }.getOrDefault(false)
             if (applied) return
         }
+        val safeZoom = zoom.coerceIn(1.0f, info.maxDigitalZoom)
         val active = info.activeArrayRect
         val cropW = (active.width() / safeZoom).toInt().coerceAtLeast(64)
         val cropH = (active.height() / safeZoom).toInt().coerceAtLeast(64)
@@ -500,18 +559,37 @@ class TucanaCameraController(private val context: Context) {
         b.set(CaptureRequest.SCALER_CROP_REGION, Rect(left, top, left + cropW, top + cropH))
     }
 
+    private fun pickBestAfMode(devInfo: CamDeviceInfo?, desired: Int): Int {
+        val available = devInfo?.availableAfModes.orEmpty()
+        if (available.isEmpty()) return desired
+        if (desired in available) return desired
+        if (CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE in available) return CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE
+        if (CaptureRequest.CONTROL_AF_MODE_AUTO in available) return CaptureRequest.CONTROL_AF_MODE_AUTO
+        return CaptureRequest.CONTROL_AF_MODE_OFF
+    }
+
     private fun applyAllSettingsToBuilder(b: CaptureRequest.Builder, forCapture: Boolean) {
         val st = _state.value
         val devInfo = devices.firstOrNull { it.id == cameraDevice?.id }
 
         // Zoom
         if (st.usingSatZoom) {
-            VendorTagBridge.setReq(b, VendorTagBridge.Tags.SAT_TARGET_ZOOM, Float::class.java, st.zoomRatio)
+            applySatZoomTags(b, st.zoomRatio, devInfo)
         } else {
             val eff = if (st.isFrontCamera) st.zoomRatio else {
                 TucanaInventory.resolveZoom(st.zoomRatio, devices, false, false, st.mode == CameraMode.VIDEO).effectiveDeviceZoom
             }
             applyDigitalZoom(b, eff)
+        }
+
+        // Hardware OIS (confirmed on both ID 0 Main and ID 5 Tele 5x)
+        if (devInfo?.hasOis == true) {
+            runCatching {
+                b.set(
+                    CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE,
+                    CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_ON
+                )
+            }
         }
 
         // Standard 3A & Pro Mode
@@ -528,8 +606,13 @@ class TucanaCameraController(private val context: Context) {
                 b.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
                 b.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, p.evStep)
             }
-            if (p.autoFocus) {
-                b.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
+            val canManualFocus = (devInfo?.minFocusDistance ?: 0f) > 0f &&
+                (devInfo?.availableAfModes?.any { it != 0 } ?: true)
+            if (p.autoFocus || !canManualFocus) {
+                b.set(
+                    CaptureRequest.CONTROL_AF_MODE,
+                    pickBestAfMode(devInfo, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)
+                )
             } else {
                 b.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF)
                 val maxDist = devInfo?.minFocusDistance ?: 10f
@@ -545,11 +628,12 @@ class TucanaCameraController(private val context: Context) {
             }
         } else {
             b.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
-            b.set(
-                CaptureRequest.CONTROL_AF_MODE,
-                if (st.mode == CameraMode.VIDEO) CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO
-                else CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE
-            )
+            val desiredAf = if (st.mode == CameraMode.VIDEO) {
+                CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO
+            } else {
+                CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE
+            }
+            b.set(CaptureRequest.CONTROL_AF_MODE, pickBestAfMode(devInfo, desiredAf))
             b.set(CaptureRequest.CONTROL_AWB_MODE, CaptureRequest.CONTROL_AWB_MODE_AUTO)
             applyFlashMode(b, st, devInfo, forCapture)
         }
@@ -674,7 +758,8 @@ class TucanaCameraController(private val context: Context) {
                     expectedBracketCount = 0
                     val b = device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
                         addTarget(jpegSurface)
-                        if (st.mode == CameraMode.PRO && st.proParams.captureRaw) {
+                        val activeSupportsRaw = devices.firstOrNull { it.id == device.id }?.supportsRaw == true
+                        if (st.mode == CameraMode.PRO && st.proParams.captureRaw && activeSupportsRaw) {
                             rawReader?.surface?.let { addTarget(it) }
                         }
                         applyAllSettingsToBuilder(this, forCapture = true)
@@ -826,7 +911,9 @@ class TucanaCameraController(private val context: Context) {
         val device = cameraDevice ?: return
         val texture = previewTextureView?.surfaceTexture ?: return
         val st = _state.value
-        val videoSize = if (st.video4k) Size(3840, 2160) else Size(1920, 1080)
+        val devInfo = devices.firstOrNull { it.id == device.id }
+        val videoSize = chooseVideoSize(devInfo, st.video4k)
+        val is4kActual = videoSize.width >= 3840
         val tempFile = File(context.cacheDir, "tucana_vid_${System.currentTimeMillis()}.mp4")
         videoOutputFile = tempFile
 
@@ -845,7 +932,7 @@ class TucanaCameraController(private val context: Context) {
                 setVideoSource(MediaRecorder.VideoSource.SURFACE)
                 setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
                 setOutputFile(tempFile.absolutePath)
-                setVideoEncodingBitRate(if (st.video4k) 35_000_000 else 16_000_000)
+                setVideoEncodingBitRate(if (is4kActual) 35_000_000 else 16_000_000)
                 setVideoFrameRate(30)
                 setVideoSize(videoSize.width, videoSize.height)
                 setVideoEncoder(MediaRecorder.VideoEncoder.H264)
@@ -976,6 +1063,27 @@ class TucanaCameraController(private val context: Context) {
             .filter { it.width <= 1920 && it.height <= 1440 }
             .minByOrNull { kotlin.math.abs((it.width.toFloat() / it.height.toFloat()) - ratioTarget) }
             ?: Size(1440, 1080)
+    }
+
+    private fun chooseVideoSize(info: CamDeviceInfo?, want4k: Boolean): Size {
+        val target = if (want4k) Size(3840, 2160) else Size(1920, 1080)
+        val sizes = info?.let {
+            runCatching {
+                cameraManager.getCameraCharacteristics(it.id)
+                    .get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP)
+                    ?.getOutputSizes(MediaRecorder::class.java)
+            }.getOrNull()
+        }.orEmpty()
+
+        if (sizes.isEmpty()) return target
+        sizes.firstOrNull { it.width == target.width && it.height == target.height }?.let { return it }
+
+        val targetArea = target.width.toLong() * target.height.toLong()
+        return sizes
+            .filter { it.width.toLong() * it.height.toLong() <= targetArea && it.width <= 4096 }
+            .maxByOrNull { it.width.toLong() * it.height.toLong() }
+            ?: sizes.minByOrNull { kotlin.math.abs(it.width.toLong() * it.height.toLong() - targetArea) }
+            ?: Size(1920, 1080)
     }
 
     fun closeSessionAndDevice() {

@@ -479,6 +479,23 @@ private fun ModeParameterPanel(state: CameraUiState, controller: TucanaCameraCon
 @Composable
 private fun ProControlsBar(state: CameraUiState, controller: TucanaCameraController) {
     val p = state.proParams
+    var selectedParam by remember { mutableStateOf("ISO") }
+    val canManualFocus = state.activeSensorSupportsAf && state.activeSensorMinFocusDistance > 0f
+    val isoMin = state.activeSensorIsoMin.toFloat()
+    val isoMax = state.activeSensorIsoMax.coerceAtLeast(state.activeSensorIsoMin + 1).toFloat()
+    val expMin = state.activeSensorExposureMinNs.coerceAtLeast(1_000L).toDouble()
+    val expMax = state.activeSensorExposureMaxNs.coerceAtLeast(state.activeSensorExposureMinNs + 1_000L).toDouble()
+    val logMin = kotlin.math.ln(expMin)
+    val logMax = kotlin.math.ln(expMax)
+
+    val shutterLabel = if (p.autoShutter) {
+        "S Auto"
+    } else if (p.shutterNs >= 1_000_000_000L) {
+        String.format(Locale.US, "%.1fs", p.shutterNs / 1_000_000_000.0)
+    } else {
+        "1/${(1_000_000_000L / p.shutterNs.coerceAtLeast(1L))}s"
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -511,55 +528,111 @@ private fun ProControlsBar(state: CameraUiState, controller: TucanaCameraControl
         ) {
             Text(
                 text = if (p.autoIso) "ISO Auto" else "ISO ${p.iso}",
-                color = TucanaColors.TextPrimary,
+                color = if (selectedParam == "ISO" && !p.autoIso) TucanaColors.Brass else TucanaColors.TextPrimary,
                 fontSize = 11.sp,
                 fontFamily = FontFamily.Monospace,
                 modifier = Modifier.clickable {
-                    controller.updateProParams { it.copy(autoIso = !it.autoIso) }
+                    if (selectedParam == "ISO" || p.autoIso) {
+                        controller.updateProParams { it.copy(autoIso = !it.autoIso) }
+                    }
+                    selectedParam = "ISO"
                 }
             )
             Text(
-                text = if (p.autoShutter) "S Auto" else "1/${(1_000_000_000L / p.shutterNs.coerceAtLeast(1L))}s",
-                color = TucanaColors.TextPrimary,
+                text = shutterLabel,
+                color = if (selectedParam == "S" && !p.autoShutter) TucanaColors.Brass else TucanaColors.TextPrimary,
                 fontSize = 11.sp,
                 fontFamily = FontFamily.Monospace,
                 modifier = Modifier.clickable {
-                    controller.updateProParams { it.copy(autoShutter = !it.autoShutter) }
+                    if (selectedParam == "S" || p.autoShutter) {
+                        controller.updateProParams { it.copy(autoShutter = !it.autoShutter) }
+                    }
+                    selectedParam = "S"
                 }
             )
+            if (canManualFocus) {
+                Text(
+                    text = if (p.autoFocus) "AF" else String.format(Locale.US, "MF %.1fd", p.focusDistance),
+                    color = if (selectedParam == "MF" && !p.autoFocus) TucanaColors.Brass else TucanaColors.TextPrimary,
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier.clickable {
+                        if (selectedParam == "MF" || p.autoFocus) {
+                            controller.updateProParams { it.copy(autoFocus = !it.autoFocus) }
+                        }
+                        selectedParam = "MF"
+                    }
+                )
+            }
             Text(
                 text = if (p.autoWb) "WB Auto" else "${p.wbKelvin}K",
-                color = TucanaColors.TextPrimary,
+                color = if (selectedParam == "WB" && !p.autoWb) TucanaColors.Brass else TucanaColors.TextPrimary,
                 fontSize = 11.sp,
                 fontFamily = FontFamily.Monospace,
                 modifier = Modifier.clickable {
-                    controller.updateProParams { it.copy(autoWb = !it.autoWb) }
+                    if (selectedParam == "WB" || p.autoWb) {
+                        controller.updateProParams { it.copy(autoWb = !it.autoWb) }
+                    }
+                    selectedParam = "WB"
                 }
             )
             Text(
-                text = if (p.captureRaw) "RAW On" else "JPEG",
-                color = if (p.captureRaw) TucanaColors.Brass else TucanaColors.TextSecondary,
+                text = when {
+                    !state.activeSensorSupportsRaw -> "RAW N/A"
+                    p.captureRaw -> "RAW On"
+                    else -> "JPEG"
+                },
+                color = when {
+                    !state.activeSensorSupportsRaw -> TucanaColors.TextSecondary.copy(alpha = 0.5f)
+                    p.captureRaw -> TucanaColors.Brass
+                    else -> TucanaColors.TextSecondary
+                },
                 fontSize = 11.sp,
                 fontFamily = FontFamily.Monospace,
-                modifier = Modifier.clickable {
+                modifier = Modifier.clickable(enabled = state.activeSensorSupportsRaw) {
                     controller.updateProParams { it.copy(captureRaw = !it.captureRaw) }
                 }
             )
         }
-        if (!p.autoIso) {
-            Slider(
-                value = p.iso.toFloat(),
-                onValueChange = { v -> controller.updateProParams { it.copy(iso = v.toInt()) } },
-                valueRange = 50f..3200f,
-                colors = SliderDefaults.colors(thumbColor = TucanaColors.Brass, activeTrackColor = TucanaColors.Brass)
-            )
-        } else if (!p.autoWb) {
-            Slider(
-                value = p.wbKelvin.toFloat(),
-                onValueChange = { v -> controller.updateProParams { it.copy(wbKelvin = v.toInt()) } },
-                valueRange = 2500f..8500f,
-                colors = SliderDefaults.colors(thumbColor = TucanaColors.Brass, activeTrackColor = TucanaColors.Brass)
-            )
+        when {
+            selectedParam == "ISO" && !p.autoIso -> {
+                Slider(
+                    value = p.iso.toFloat().coerceIn(isoMin, isoMax),
+                    onValueChange = { v -> controller.updateProParams { it.copy(iso = v.toInt()) } },
+                    valueRange = isoMin..isoMax,
+                    colors = SliderDefaults.colors(thumbColor = TucanaColors.Brass, activeTrackColor = TucanaColors.Brass)
+                )
+            }
+            selectedParam == "S" && !p.autoShutter && logMax > logMin -> {
+                val sliderVal = ((kotlin.math.ln(p.shutterNs.toDouble().coerceIn(expMin, expMax)) - logMin) / (logMax - logMin))
+                    .toFloat()
+                    .coerceIn(0f, 1f)
+                Slider(
+                    value = sliderVal,
+                    onValueChange = { t ->
+                        val ns = kotlin.math.exp(logMin + t * (logMax - logMin)).toLong()
+                        controller.updateProParams { it.copy(shutterNs = ns) }
+                    },
+                    valueRange = 0f..1f,
+                    colors = SliderDefaults.colors(thumbColor = TucanaColors.Brass, activeTrackColor = TucanaColors.Brass)
+                )
+            }
+            selectedParam == "MF" && !p.autoFocus && canManualFocus -> {
+                Slider(
+                    value = p.focusDistance.coerceIn(0f, state.activeSensorMinFocusDistance),
+                    onValueChange = { v -> controller.updateProParams { it.copy(focusDistance = v) } },
+                    valueRange = 0f..state.activeSensorMinFocusDistance,
+                    colors = SliderDefaults.colors(thumbColor = TucanaColors.Brass, activeTrackColor = TucanaColors.Brass)
+                )
+            }
+            selectedParam == "WB" && !p.autoWb -> {
+                Slider(
+                    value = p.wbKelvin.toFloat().coerceIn(2500f, 8500f),
+                    onValueChange = { v -> controller.updateProParams { it.copy(wbKelvin = v.toInt()) } },
+                    valueRange = 2500f..8500f,
+                    colors = SliderDefaults.colors(thumbColor = TucanaColors.Brass, activeTrackColor = TucanaColors.Brass)
+                )
+            }
         }
     }
 }
