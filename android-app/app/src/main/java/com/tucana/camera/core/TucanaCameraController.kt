@@ -199,7 +199,30 @@ class TucanaCameraController(private val context: Context) {
 
     fun setMode(mode: CameraMode) {
         if (_state.value.isRecording) stopVideoRecording()
-        _state.update { it.copy(mode = mode, errorMessage = null, lastCaptureMessage = null) }
+        _state.update { cur ->
+            val nextZoom = when {
+                cur.isFrontCamera -> 1.0f
+                mode == CameraMode.ULTRA_108MP -> 1.0f
+                mode == CameraMode.PORTRAIT -> if (cur.zoomRatio < 1.5f && cur.activeLens != LensKind.MACRO) 1.0f else 2.0f
+                else -> cur.zoomRatio
+            }
+            val nextLens = when {
+                cur.isFrontCamera -> LensKind.FRONT
+                mode == CameraMode.ULTRA_108MP -> LensKind.MAIN
+                mode == CameraMode.PORTRAIT -> if (nextZoom < 1.5f) LensKind.MAIN else LensKind.TELE_2X
+                mode == CameraMode.VIDEO || mode == CameraMode.NIGHT ->
+                    if (cur.activeLens == LensKind.MACRO) LensKind.MAIN else cur.activeLens
+                else -> cur.activeLens
+            }
+            cur.copy(
+                mode = mode,
+                zoomRatio = nextZoom,
+                activeLens = nextLens,
+                usingSatZoom = if (mode == CameraMode.ULTRA_108MP || mode == CameraMode.PORTRAIT) false else cur.usingSatZoom,
+                errorMessage = null,
+                lastCaptureMessage = null
+            )
+        }
         openCameraForCurrentState()
     }
 
@@ -217,6 +240,8 @@ class TucanaCameraController(private val context: Context) {
     }
 
     fun selectMacroLens() {
+        val st = _state.value
+        if (st.mode == CameraMode.ULTRA_108MP || st.mode == CameraMode.PORTRAIT) return
         val macro = devices.firstOrNull { it.lensKind == LensKind.MACRO && it.isStandalone } ?: return
         _state.update {
             it.copy(
@@ -236,6 +261,40 @@ class TucanaCameraController(private val context: Context) {
             val clamped = newRatio.coerceIn(1.0f, 3.0f)
             _state.update { it.copy(zoomRatio = clamped) }
             applyZoomToRepeatingRequest(clamped, false)
+            return
+        }
+
+        // 108 MP mode is hardware-locked to main sensor ID 0 at 1.0x (only QCFA sensor on rear)
+        if (st.mode == CameraMode.ULTRA_108MP) {
+            if (st.zoomRatio != 1.0f || st.activeLens != LensKind.MAIN) {
+                _state.update { it.copy(zoomRatio = 1.0f, activeLens = LensKind.MAIN, usingSatZoom = false) }
+            }
+            return
+        }
+
+        // Portrait mode follows MIUI Camera: strictly 1x (ID 0) or 2x (ID 2)
+        if (st.mode == CameraMode.PORTRAIT) {
+            val snapped = if (newRatio < 1.5f) 1.0f else 2.0f
+            val targetLens = if (snapped < 1.5f) LensKind.MAIN else LensKind.TELE_2X
+            val useLogicalBokeh = st.experimentalLogicalMultiCam && st.hasHalBokeh &&
+                devices.any { (it.roleId == TucanaRoles.BOKEH || it.id == "7") && it.id !in failedLogicalCameraIds }
+            val targetId = if (useLogicalBokeh) {
+                devices.first { (it.roleId == TucanaRoles.BOKEH || it.id == "7") && it.id !in failedLogicalCameraIds }.id
+            } else if (snapped < 1.5f) {
+                devices.firstOrNull { it.lensKind == LensKind.MAIN && it.isStandalone }?.id ?: "0"
+            } else {
+                devices.firstOrNull { it.lensKind == LensKind.TELE_2X && it.isStandalone }?.id ?: "0"
+            }
+            _state.update { it.copy(zoomRatio = snapped, activeLens = targetLens, usingSatZoom = false) }
+            if (targetId == cameraDevice?.id) {
+                applyZoomToRepeatingRequest(1.0f, false)
+            } else {
+                zoomSwitchJob?.cancel()
+                zoomSwitchJob = scope.launch {
+                    delay(60L)
+                    openSpecificCamera(targetId, preferredSessionTypeForMode(CameraMode.PORTRAIT, targetId))
+                }
+            }
             return
         }
 
@@ -402,18 +461,28 @@ class TucanaCameraController(private val context: Context) {
         if (_state.value.isFrontCamera) {
             return if (mode == CameraMode.ULTRA_108MP) SessionTypes.ULTRA_PIXEL_SELF else SessionTypes.MIUI_FRONT
         }
+        val targetInfo = devices.firstOrNull { it.id == targetCameraId }
+        if (targetInfo?.lensKind == LensKind.MACRO || targetCameraId == "4") {
+            return SessionTypes.NORMAL
+        }
         val isLogicalSat = targetCameraId == "6" || targetCameraId == "8" || targetCameraId == "10" || targetCameraId == "11"
+        val safeMiuiBack = if (sessionFactory.isPairRejected(targetCameraId, SessionTypes.MIUI_BACK)) {
+            SessionTypes.NORMAL
+        } else {
+            SessionTypes.MIUI_BACK
+        }
         return when (mode) {
             CameraMode.ULTRA_108MP -> {
-                if (sessionFactory.isPairRejected(targetCameraId, SessionTypes.QCFA)) {
-                    SessionTypes.MIUI_BACK
-                } else {
-                    SessionTypes.QCFA
-                }
+                val canQcfa = targetInfo?.supportsQcfaTag == true &&
+                    !sessionFactory.isPairRejected(targetCameraId, SessionTypes.QCFA)
+                if (canQcfa) SessionTypes.QCFA else safeMiuiBack
             }
             CameraMode.NIGHT -> {
-                if (targetCameraId == "0") SessionTypes.SUPER_NIGHT
-                else SessionTypes.MIUI_BACK
+                if (targetCameraId == "0" && !sessionFactory.isPairRejected("0", SessionTypes.SUPER_NIGHT)) {
+                    SessionTypes.SUPER_NIGHT
+                } else {
+                    safeMiuiBack
+                }
             }
             CameraMode.VIDEO -> {
                 if (_state.value.eisEnabled && targetCameraId == "8") SessionTypes.VIDEO_SUPEREIS
@@ -423,14 +492,21 @@ class TucanaCameraController(private val context: Context) {
                 // Only send ALGO_UP_DUAL_BOKEH on actual logical bokeh devices (7 or 9);
                 // sending 36864 on camera 0 causes Broken pipe (-32) on Tucana CamX HAL.
                 if (targetCameraId == "7" || targetCameraId == "9") SessionTypes.ALGO_UP_DUAL_BOKEH
-                else SessionTypes.MIUI_BACK
+                else safeMiuiBack
             }
             CameraMode.PHOTO, CameraMode.AI_CAM -> {
                 // Logical SAT devices expect ALGO_UP_SAT (36866), not single-cam MIUI_BACK (32769).
                 if (isLogicalSat) SessionTypes.ALGO_UP_SAT
-                else SessionTypes.MIUI_BACK
+                else safeMiuiBack
             }
-            else -> mode.preferredSessionType
+            else -> {
+                val pref = mode.preferredSessionType
+                if (pref != SessionTypes.NORMAL && sessionFactory.isPairRejected(targetCameraId, pref)) {
+                    SessionTypes.NORMAL
+                } else {
+                    pref
+                }
+            }
         }
     }
 
@@ -448,9 +524,16 @@ class TucanaCameraController(private val context: Context) {
                 }
                 if (bokehDev != null) return bokehDev.id
             }
-            return devices.firstOrNull { it.lensKind == LensKind.TELE_2X && it.isStandalone }?.id
-                ?: devices.firstOrNull { it.lensKind == LensKind.MAIN && it.isStandalone }?.id
-                ?: "0"
+            return if (st.zoomRatio < 1.5f) {
+                devices.firstOrNull { it.lensKind == LensKind.MAIN && it.isStandalone }?.id ?: "0"
+            } else {
+                devices.firstOrNull { it.lensKind == LensKind.TELE_2X && it.isStandalone }?.id
+                    ?: devices.firstOrNull { it.lensKind == LensKind.MAIN && it.isStandalone }?.id
+                    ?: "0"
+            }
+        }
+        if (st.activeLens == LensKind.MACRO && st.mode != CameraMode.VIDEO && st.mode != CameraMode.NIGHT) {
+            devices.firstOrNull { it.lensKind == LensKind.MACRO && it.isStandalone }?.let { return it.id }
         }
         val satCameraId = if (st.mode == CameraMode.VIDEO) "8" else "6"
         val satPossible = st.experimentalLogicalMultiCam &&
@@ -500,6 +583,9 @@ class TucanaCameraController(private val context: Context) {
         frameFreezeWatchdogJob?.cancel()
         openingWatchdogJob?.cancel()
         freezeLoggedForSession = false
+        // Reset previous sensor's auto exposure telemetry so diagnostics stay accurate per lens
+        lastAutoIso = 0
+        lastAutoExposureNs = 0L
 
         val devInfo = devices.firstOrNull { it.id == cameraId }
         val supportsAf = devInfo?.availableAfModes?.any { it != 0 } ?: true
@@ -678,6 +764,7 @@ class TucanaCameraController(private val context: Context) {
 
         val fallbackJpeg = devInfo?.maxJpegSize ?: Size(4000, 3000)
         val qcfaAllowed = preferredSessionType == SessionTypes.QCFA &&
+            devInfo?.supportsQcfaTag == true &&
             !sessionFactory.isPairRejected(device.id, SessionTypes.QCFA)
         val jpegSize = if (!forceStandardJpeg && _state.value.mode == CameraMode.ULTRA_108MP && qcfaAllowed) {
             devInfo?.qcfaMaxJpegSize ?: devInfo?.xiaomiMaxJpegSize ?: fallbackJpeg
@@ -850,13 +937,24 @@ class TucanaCameraController(private val context: Context) {
                 delay(2000L)
                 val st = _state.value
                 val silentMs = System.currentTimeMillis() - lastFrameAtMs
-                if (silentMs > 4500L && !st.isCapturing && !isPaused && !freezeLoggedForSession) {
+                if (silentMs > 5000L && !st.isCapturing && !isPaused && !freezeLoggedForSession) {
                     freezeLoggedForSession = true
                     TucanaLogger.warn(
                         "FREEZE",
                         "No preview frame for ${silentMs}ms on ID $cameraId",
                         "mode=${st.mode.name} session=$sessionType iso=$lastAutoIso expNs=$lastAutoExposureNs"
                     )
+                    if (sessionType != SessionTypes.NORMAL && cameraDevice?.id == cameraId) {
+                        sessionFactory.markPairRejected(cameraId, sessionType, "FREEZE ${silentMs}ms")
+                        _state.update {
+                            it.copy(
+                                errorMessage = null,
+                                lastCaptureMessage = "Repli auto → mode sûr sur ID $cameraId (aperçu figé)"
+                            )
+                        }
+                        openSpecificCamera(cameraId, SessionTypes.NORMAL, forceReopen = true)
+                        return@launch
+                    }
                 }
             }
         }
@@ -939,7 +1037,7 @@ class TucanaCameraController(private val context: Context) {
         if (st.usingSatZoom) {
             applySatZoomTags(b, st.zoomRatio, devInfo)
         } else {
-            val eff = if (st.isFrontCamera) st.zoomRatio else {
+            val eff = if (st.isFrontCamera || st.activeLens == LensKind.MACRO) st.zoomRatio else {
                 TucanaInventory.resolveZoom(st.zoomRatio, devices, false, false, st.mode == CameraMode.VIDEO).effectiveDeviceZoom
             }
             applyDigitalZoom(b, eff)
@@ -958,11 +1056,13 @@ class TucanaCameraController(private val context: Context) {
         // Standard 3A & Pro Mode
         if (st.mode == CameraMode.PRO) {
             val p = st.proParams
+            val sensorIsoMin = devInfo?.isoRange?.lower ?: 100
+            val sensorExpMin = devInfo?.exposureRangeNs?.lower ?: 100_000L
             b.set(CaptureRequest.CONTROL_MODE, CaptureRequest.CONTROL_MODE_AUTO)
             if (!p.autoIso || !p.autoShutter) {
                 b.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF)
-                val targetIso = if (p.autoIso) lastAutoIso else p.iso
-                val targetExp = if (p.autoShutter) lastAutoExposureNs else p.shutterNs
+                val targetIso = if (p.autoIso) lastAutoIso.coerceAtLeast(sensorIsoMin) else p.iso
+                val targetExp = if (p.autoShutter) lastAutoExposureNs.coerceAtLeast(sensorExpMin) else p.shutterNs
                 val isoClamped = devInfo?.isoRange?.let { targetIso.coerceIn(it.lower, it.upper) } ?: targetIso
                 val expClamped = devInfo?.exposureRangeNs?.let { targetExp.coerceIn(it.lower, it.upper) } ?: targetExp
                 b.set(CaptureRequest.SENSOR_SENSITIVITY, isoClamped)
@@ -1117,6 +1217,22 @@ class TucanaCameraController(private val context: Context) {
         }
     }
 
+    private fun computeJpegOrientation(devInfo: CamDeviceInfo?, isFront: Boolean): Int {
+        val rotation = runCatching { previewTextureView?.display?.rotation }.getOrNull() ?: Surface.ROTATION_0
+        val deviceDegrees = when (rotation) {
+            Surface.ROTATION_90 -> 90
+            Surface.ROTATION_180 -> 180
+            Surface.ROTATION_270 -> 270
+            else -> 0
+        }
+        val sensorOrientation = devInfo?.sensorOrientation ?: if (isFront) 270 else 90
+        return if (isFront) {
+            (sensorOrientation + deviceDegrees) % 360
+        } else {
+            (sensorOrientation - deviceDegrees + 360) % 360
+        }
+    }
+
     fun capturePhoto() {
         val device = cameraDevice ?: return
         val session = captureSession ?: return
@@ -1151,6 +1267,7 @@ class TucanaCameraController(private val context: Context) {
             }
 
             try {
+                val jpegOrientation = computeJpegOrientation(devInfo, st.isFrontCamera)
                 val useSoftwareBracket = activeSessionType == SessionTypes.NORMAL &&
                     (st.mode == CameraMode.NIGHT || (st.hdrMode == HdrMode.ON && st.mode != CameraMode.PRO))
 
@@ -1166,23 +1283,25 @@ class TucanaCameraController(private val context: Context) {
                     val requests = evOffsets.map { ev ->
                         device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
                             addTarget(jpegSurface)
+                            set(CaptureRequest.JPEG_ORIENTATION, jpegOrientation)
                             applyAllSettingsToBuilder(this, forCapture = true)
                             set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, ev)
                         }.build()
                     }
-                    TucanaLogger.info("CAPTURE", "Starting burst capture", "mode=${st.mode.name} id=${device.id} ev=$evOffsets")
+                    TucanaLogger.info("CAPTURE", "Starting burst capture", "mode=${st.mode.name} id=${device.id} ev=$evOffsets orient=$jpegOrientation")
                     session.captureBurst(requests, captureCallback, backgroundHandler)
                 } else {
                     synchronized(bracketLock) { expectedBracketCount = 0 }
                     val b = device.createCaptureRequest(CameraDevice.TEMPLATE_STILL_CAPTURE).apply {
                         addTarget(jpegSurface)
+                        set(CaptureRequest.JPEG_ORIENTATION, jpegOrientation)
                         val activeSupportsRaw = devInfo?.supportsRaw == true
                         if (st.mode == CameraMode.PRO && st.proParams.captureRaw && activeSupportsRaw) {
                             rawReader?.surface?.let { addTarget(it) }
                         }
                         applyAllSettingsToBuilder(this, forCapture = true)
                     }
-                    TucanaLogger.info("CAPTURE", "Starting still capture", "mode=${st.mode.name} id=${device.id} session=$activeSessionType raw=${st.mode == CameraMode.PRO && st.proParams.captureRaw}")
+                    TucanaLogger.info("CAPTURE", "Starting still capture", "mode=${st.mode.name} id=${device.id} session=$activeSessionType orient=$jpegOrientation raw=${st.mode == CameraMode.PRO && st.proParams.captureRaw}")
                     session.capture(b.build(), captureCallback, backgroundHandler)
                 }
             } catch (t: Throwable) {

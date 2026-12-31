@@ -71,6 +71,7 @@ import com.tucana.camera.core.FilterPreset
 import com.tucana.camera.core.FlashMode
 import com.tucana.camera.core.HalCapabilityProbe
 import com.tucana.camera.core.HdrMode
+import com.tucana.camera.core.LensKind
 import com.tucana.camera.core.TucanaCameraController
 import com.tucana.camera.core.TucanaLogger
 import kotlinx.coroutines.Dispatchers
@@ -122,9 +123,9 @@ fun CameraScreen(
                     .weight(1f)
                     .fillMaxWidth()
                     .background(Color.Black)
-                    .pointerInput(state.maxZoomRatio) {
+                    .pointerInput(state.maxZoomRatio, state.mode) {
                         detectTransformGestures { _, _, zoomChange, _ ->
-                            if (zoomChange != 1f) {
+                            if (zoomChange != 1f && state.mode != CameraMode.ULTRA_108MP && state.mode != CameraMode.PORTRAIT) {
                                 controller.updateZoom(currentZoom * zoomChange)
                             }
                         }
@@ -204,17 +205,33 @@ fun CameraScreen(
                     )
                 }
 
-                // Continuous zoom quick bar overlay
+                // Mode-aware zoom & lens control overlay (MIUI-style)
                 if (!state.isFrontCamera) {
-                    ZoomControlStrip(
-                        zoomRatio = state.zoomRatio,
-                        maxZoom = state.maxZoomRatio,
-                        onSelectZoom = controller::updateZoom,
-                        onSelectMacro = controller::selectMacroLens,
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 12.dp)
-                    )
+                    if (state.mode == CameraMode.ULTRA_108MP) {
+                        Text(
+                            text = "108 MP natif · Capteur principal 1x (ID 0)",
+                            color = TucanaColors.Brass,
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 16.dp)
+                                .background(Color(0xB30B0D10), RoundedCornerShape(16.dp))
+                                .padding(horizontal = 14.dp, vertical = 6.dp)
+                        )
+                    } else {
+                        ZoomControlStrip(
+                            mode = state.mode,
+                            activeLens = state.activeLens,
+                            zoomRatio = state.zoomRatio,
+                            maxZoom = state.maxZoomRatio,
+                            onSelectZoom = controller::updateZoom,
+                            onSelectMacro = controller::selectMacroLens,
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 12.dp)
+                        )
+                    }
                 }
             }
 
@@ -363,13 +380,17 @@ private fun TopControlBar(
 
 @Composable
 private fun ZoomControlStrip(
+    mode: CameraMode,
+    activeLens: LensKind,
     zoomRatio: Float,
     maxZoom: Float,
     onSelectZoom: (Float) -> Unit,
     onSelectMacro: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val stops = listOf(0.6f, 1.0f, 2.0f, 5.0f, 10.0f)
+    val isPortrait = mode == CameraMode.PORTRAIT
+    val isMacro = activeLens == LensKind.MACRO && !isPortrait
+    val stops = if (isPortrait) listOf(1.0f, 2.0f) else listOf(0.6f, 1.0f, 2.0f, 5.0f, 10.0f)
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Row(
             modifier = Modifier
@@ -379,7 +400,7 @@ private fun ZoomControlStrip(
             verticalAlignment = Alignment.CenterVertically
         ) {
             stops.forEach { stop ->
-                val selected = kotlin.math.abs(zoomRatio - stop) < 0.25f
+                val selected = !isMacro && kotlin.math.abs(zoomRatio - stop) < 0.25f
                 Text(
                     text = if (stop == stop.toInt().toFloat()) "${stop.toInt()}x" else "${stop}x",
                     color = if (selected) TucanaColors.Brass else TucanaColors.TextPrimary,
@@ -391,99 +412,115 @@ private fun ZoomControlStrip(
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 )
             }
-            Text(
-                text = "Macro",
-                color = TucanaColors.TextSecondary,
-                fontSize = 11.sp,
-                modifier = Modifier
-                    .clickable(onClick = onSelectMacro)
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
-            )
+            if (!isPortrait) {
+                Text(
+                    text = "Macro",
+                    color = if (isMacro) TucanaColors.Brass else TucanaColors.TextSecondary,
+                    fontSize = 11.sp,
+                    fontWeight = if (isMacro) FontWeight.Bold else FontWeight.Normal,
+                    modifier = Modifier
+                        .clickable(onClick = onSelectMacro)
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
         }
-        Spacer(Modifier.height(4.dp))
-        Row(
-            modifier = Modifier
-                .fillMaxWidth(0.76f)
-                .background(Color(0x990B0D10), RoundedCornerShape(12.dp))
-                .padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        if (isMacro) {
+            Spacer(Modifier.height(4.dp))
             Text(
-                text = String.format(Locale.US, "%.1fx", zoomRatio),
+                text = "Macro dédié · Distance ~2 cm · 2 MP (ID 4)",
                 color = TucanaColors.Brass,
-                fontSize = 11.sp,
+                fontSize = 10.sp,
                 fontFamily = FontFamily.Monospace,
-                modifier = Modifier.width(40.dp)
-            )
-            val minZ = 0.6
-            val maxZ = maxZoom.toDouble().coerceAtLeast(1.0)
-            val logMin = kotlin.math.ln(minZ)
-            val logMax = kotlin.math.ln(maxZ)
-            val sliderPos = ((kotlin.math.ln(zoomRatio.toDouble().coerceIn(minZ, maxZ)) - logMin) / (logMax - logMin))
-                .toFloat()
-                .coerceIn(0f, 1f)
-            Box(
-                contentAlignment = Alignment.Center,
                 modifier = Modifier
-                    .weight(1f)
-                    .height(34.dp)
-                    .pointerInput(maxZoom) {
-                        detectTapGestures { offset ->
-                            val t = (offset.x / size.width.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
-                            val z = kotlin.math.exp(logMin + t * (logMax - logMin)).toFloat()
-                            onSelectZoom(z)
-                        }
-                    }
-                    .pointerInput(maxZoom) {
-                        detectHorizontalDragGestures { change, _ ->
-                            change.consume()
-                            val t = (change.position.x / size.width.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
-                            val z = kotlin.math.exp(logMin + t * (logMax - logMin)).toFloat()
-                            onSelectZoom(z)
-                        }
-                    }
+                    .background(Color(0x990B0D10), RoundedCornerShape(10.dp))
+                    .padding(horizontal = 10.dp, vertical = 4.dp)
+            )
+        } else if (!isPortrait) {
+            Spacer(Modifier.height(4.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth(0.76f)
+                    .background(Color(0x990B0D10), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Canvas(modifier = Modifier.fillMaxWidth().height(18.dp)) {
-                    val cy = size.height / 2f
-                    val trackW = size.width
-                    val thumbX = trackW * sliderPos
-                    // Inactive thin rail
-                    drawLine(
-                        color = Color(0x66FFFFFF),
-                        start = Offset(0f, cy),
-                        end = Offset(trackW, cy),
-                        strokeWidth = 3f
-                    )
-                    // Active brass rail
-                    drawLine(
-                        color = TucanaColors.Brass,
-                        start = Offset(0f, cy),
-                        end = Offset(thumbX, cy),
-                        strokeWidth = 4f
-                    )
-                    // Optical stop ticks
-                    stops.forEach { stop ->
-                        val tickT = ((kotlin.math.ln(stop.toDouble().coerceIn(minZ, maxZ)) - logMin) / (logMax - logMin))
-                            .toFloat()
-                            .coerceIn(0f, 1f)
-                        val tx = trackW * tickT
+                Text(
+                    text = String.format(Locale.US, "%.1fx", zoomRatio),
+                    color = TucanaColors.Brass,
+                    fontSize = 11.sp,
+                    fontFamily = FontFamily.Monospace,
+                    modifier = Modifier.width(40.dp)
+                )
+                val minZ = 0.6
+                val maxZ = maxZoom.toDouble().coerceAtLeast(1.0)
+                val logMin = kotlin.math.ln(minZ)
+                val logMax = kotlin.math.ln(maxZ)
+                val sliderPos = ((kotlin.math.ln(zoomRatio.toDouble().coerceIn(minZ, maxZ)) - logMin) / (logMax - logMin))
+                    .toFloat()
+                    .coerceIn(0f, 1f)
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(34.dp)
+                        .pointerInput(maxZoom) {
+                            detectTapGestures { offset ->
+                                val t = (offset.x / size.width.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
+                                val z = kotlin.math.exp(logMin + t * (logMax - logMin)).toFloat()
+                                onSelectZoom(z)
+                            }
+                        }
+                        .pointerInput(maxZoom) {
+                            detectHorizontalDragGestures { change, _ ->
+                                change.consume()
+                                val t = (change.position.x / size.width.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
+                                val z = kotlin.math.exp(logMin + t * (logMax - logMin)).toFloat()
+                                onSelectZoom(z)
+                            }
+                        }
+                ) {
+                    Canvas(modifier = Modifier.fillMaxWidth().height(18.dp)) {
+                        val cy = size.height / 2f
+                        val trackW = size.width
+                        val thumbX = trackW * sliderPos
+                        // Inactive thin rail
+                        drawLine(
+                            color = Color(0x66FFFFFF),
+                            start = Offset(0f, cy),
+                            end = Offset(trackW, cy),
+                            strokeWidth = 3f
+                        )
+                        // Active brass rail
+                        drawLine(
+                            color = TucanaColors.Brass,
+                            start = Offset(0f, cy),
+                            end = Offset(thumbX, cy),
+                            strokeWidth = 4f
+                        )
+                        // Optical stop ticks
+                        stops.forEach { stop ->
+                            val tickT = ((kotlin.math.ln(stop.toDouble().coerceIn(minZ, maxZ)) - logMin) / (logMax - logMin))
+                                .toFloat()
+                                .coerceIn(0f, 1f)
+                            val tx = trackW * tickT
+                            drawCircle(
+                                color = if (tickT <= sliderPos) TucanaColors.Brass else Color(0x99FFFFFF),
+                                radius = 3.5f,
+                                center = Offset(tx, cy)
+                            )
+                        }
+                        // Clean circular thumb
                         drawCircle(
-                            color = if (tickT <= sliderPos) TucanaColors.Brass else Color(0x99FFFFFF),
-                            radius = 3.5f,
-                            center = Offset(tx, cy)
+                            color = Color.Black,
+                            radius = 15f,
+                            center = Offset(thumbX, cy)
+                        )
+                        drawCircle(
+                            color = TucanaColors.Brass,
+                            radius = 12f,
+                            center = Offset(thumbX, cy)
                         )
                     }
-                    // Clean circular thumb
-                    drawCircle(
-                        color = Color.Black,
-                        radius = 15f,
-                        center = Offset(thumbX, cy)
-                    )
-                    drawCircle(
-                        color = TucanaColors.Brass,
-                        radius = 12f,
-                        center = Offset(thumbX, cy)
-                    )
                 }
             }
         }

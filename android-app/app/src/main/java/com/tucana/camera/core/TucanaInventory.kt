@@ -23,6 +23,11 @@ object TucanaInventory {
     const val ZOOM_PUBLIC_MAX = 10.0f
     const val ZOOM_SAT_MAX = 50.0f
 
+    // True optical ratios measured from Tucana HAL (equiv35mm / 24.24mm main sensor)
+    const val OPTICAL_UW = 0.65f        // ID 3: 15.70mm equiv
+    const val OPTICAL_TELE_2X = 2.06f   // ID 2: 50.04mm equiv
+    const val OPTICAL_TELE_5X = 3.79f   // ID 5: 91.95mm equiv (MIUI crops 1.32x for "5x")
+
     var lastListedCameraIds: List<String> = emptyList()
         private set
     var lastHiddenProbeErrors: Map<String, String> = emptyMap()
@@ -356,21 +361,21 @@ object TucanaInventory {
                 cameraId = uw.id,
                 lensKind = LensKind.ULTRA_WIDE,
                 requestedRatio = ratio,
-                effectiveDeviceZoom = (ratio / 0.6f).coerceIn(1.0f, uw.maxDigitalZoom),
+                effectiveDeviceZoom = (ratio / OPTICAL_UW).coerceIn(1.0f, uw.maxDigitalZoom),
                 usingSat = false
             )
             ratio >= ZOOM_TELE_5X_MIN && tele5x != null -> ZoomResolution(
                 cameraId = tele5x.id,
                 lensKind = LensKind.TELE_5X,
                 requestedRatio = ratio,
-                effectiveDeviceZoom = (ratio / 5.0f).coerceIn(1.0f, tele5x.maxDigitalZoom),
+                effectiveDeviceZoom = (ratio / OPTICAL_TELE_5X).coerceIn(1.0f, tele5x.maxDigitalZoom),
                 usingSat = false
             )
             ratio >= ZOOM_TELE_2X_MIN && tele2x != null -> ZoomResolution(
                 cameraId = tele2x.id,
                 lensKind = LensKind.TELE_2X,
                 requestedRatio = ratio,
-                effectiveDeviceZoom = (ratio / 2.0f).coerceIn(1.0f, tele2x.maxDigitalZoom),
+                effectiveDeviceZoom = (ratio / OPTICAL_TELE_2X).coerceIn(1.0f, tele2x.maxDigitalZoom),
                 usingSat = false
             )
             else -> ZoomResolution(
