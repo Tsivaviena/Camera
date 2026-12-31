@@ -46,7 +46,15 @@ jobs:
       - name: Build Debug & Release APKs
         env:
           APP_ID: ${{ github.event.inputs.application_id || 'com.android.camera' }}
-        run: gradle assembleDebug assembleRelease -PtucanaAppId="${APP_ID}" --no-daemon --console=plain
+        run: |
+          set +e
+          gradle assembleDebug assembleRelease -PtucanaAppId="${APP_ID}" --no-daemon --console=plain 2>&1 | tee build.log
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -ne 0 ]; then
+            echo "===== ERREURS KOTLIN ====="
+            grep -nE "^e:|file://.*\.kt:|Unresolved reference|Type mismatch|Argument type|Syntax error|Expecting|Overload resolution|Smart cast" build.log | tail -n 40 || true
+            exit "$rc"
+          fi
 
       - name: Package Magisk Module Zip
         working-directory: ${{ github.workspace }}
