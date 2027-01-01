@@ -93,6 +93,7 @@ class TucanaCameraController(private val context: Context) {
     @Volatile
     private var lastAutoExposureNs = 8_333_333L
     private var zoomSwitchJob: Job? = null
+    private var zoomGestureIdleJob: Job? = null
     private var recordingTimerJob: Job? = null
     private var captureWatchdogJob: Job? = null
     private var cameraServerRetryJob: Job? = null
@@ -113,6 +114,10 @@ class TucanaCameraController(private val context: Context) {
     private val openGeneration = AtomicInteger(0)
     @Volatile
     private var pendingOpenRequest: Pair<String, Int>? = null
+    @Volatile
+    private var isZoomGestureActive = false
+    @Volatile
+    private var lastAppliedZoomRatio = 1.0f
     private val failedLogicalCameraIds: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     private fun postBg(block: () -> Unit) {
@@ -134,8 +139,9 @@ class TucanaCameraController(private val context: Context) {
         failedLogicalCameraIds.addAll(sessionFactory.getFailedLogicalCameraIds())
         devices = TucanaInventory.scan(cameraManager)
         val physicals = devices.filter { it.isStandalone }
-        val hasSat = devices.any { it.roleId == TucanaRoles.PHOTO_SAT || it.id == "6" }
-        val hasBokeh = devices.any { it.roleId == TucanaRoles.BOKEH || it.id == "7" }
+        val hasSat = TucanaInventory.pickContinuousSatDevice(devices, isVideo = false) != null ||
+            TucanaInventory.pickContinuousSatDevice(devices, isVideo = true) != null
+        val hasBokeh = TucanaInventory.pickLogicalBokehDevice(devices) != null
         val hasRaw = physicals.any { it.supportsRaw }
         val hasQcfa = devices.any { it.supportsQcfaTag }
         _state.update {
@@ -146,7 +152,9 @@ class TucanaCameraController(private val context: Context) {
                 hasHalQcfa = hasQcfa && VendorTagBridge.isReflectionAvailable,
                 hasHalNight = VendorTagBridge.isReflectionAvailable,
                 hasHalRaw = hasRaw,
-                maxZoomRatio = if (it.experimentalLogicalMultiCam && hasSat && VendorTagBridge.isReflectionAvailable) 50f else 10f
+                maxZoomRatio = if (it.experimentalLogicalMultiCam && hasSat && VendorTagBridge.isReflectionAvailable) {
+                    TucanaInventory.pickContinuousSatDevice(devices, isVideo = false)?.zoomRatioMax?.coerceAtLeast(10f) ?: 50f
+                } else 10f
             )
         }
     }
@@ -255,12 +263,22 @@ class TucanaCameraController(private val context: Context) {
         openSpecificCamera(macro.id, SessionTypes.NORMAL)
     }
 
-    fun updateZoom(newRatio: Float) {
+    fun finishZoomGesture() {
+        zoomGestureIdleJob?.cancel()
+        if (!isZoomGestureActive) return
+        isZoomGestureActive = false
+        val st = _state.value
+        if (st.usingSatZoom && !st.isFrontCamera) {
+            applyZoomToRepeatingRequest(st.zoomRatio, usingSat = true, isZooming = false)
+        }
+    }
+
+    fun updateZoom(newRatio: Float, isZooming: Boolean = false) {
         val st = _state.value
         if (st.isFrontCamera) {
             val clamped = newRatio.coerceIn(1.0f, 3.0f)
             _state.update { it.copy(zoomRatio = clamped) }
-            applyZoomToRepeatingRequest(clamped, false)
+            applyZoomToRepeatingRequest(clamped, usingSat = false, isZooming = false)
             return
         }
 
@@ -272,22 +290,21 @@ class TucanaCameraController(private val context: Context) {
             return
         }
 
-        // Portrait mode follows MIUI Camera: strictly 1x (ID 0) or 2x (ID 2)
+        // Portrait mode follows MIUI Camera: strictly 1x (main) or 2x (tele 2x)
         if (st.mode == CameraMode.PORTRAIT) {
             val snapped = if (newRatio < 1.5f) 1.0f else 2.0f
             val targetLens = if (snapped < 1.5f) LensKind.MAIN else LensKind.TELE_2X
-            val useLogicalBokeh = st.experimentalLogicalMultiCam && st.hasHalBokeh &&
-                devices.any { (it.roleId == TucanaRoles.BOKEH || it.id == "7") && it.id !in failedLogicalCameraIds }
-            val targetId = if (useLogicalBokeh) {
-                devices.first { (it.roleId == TucanaRoles.BOKEH || it.id == "7") && it.id !in failedLogicalCameraIds }.id
-            } else if (snapped < 1.5f) {
+            val bokehDev = if (st.experimentalLogicalMultiCam && st.hasHalBokeh) {
+                TucanaInventory.pickLogicalBokehDevice(devices, failedLogicalCameraIds)
+            } else null
+            val targetId = bokehDev?.id ?: if (snapped < 1.5f) {
                 devices.firstOrNull { it.lensKind == LensKind.MAIN && it.isStandalone }?.id ?: "0"
             } else {
                 devices.firstOrNull { it.lensKind == LensKind.TELE_2X && it.isStandalone }?.id ?: "0"
             }
             _state.update { it.copy(zoomRatio = snapped, activeLens = targetLens, usingSatZoom = false) }
             if (targetId == cameraDevice?.id) {
-                applyZoomToRepeatingRequest(1.0f, false)
+                applyZoomToRepeatingRequest(1.0f, usingSat = false, isZooming = false)
             } else {
                 zoomSwitchJob?.cancel()
                 zoomSwitchJob = scope.launch {
@@ -298,18 +315,39 @@ class TucanaCameraController(private val context: Context) {
             return
         }
 
-        val satCameraId = if (st.mode == CameraMode.VIDEO) "8" else "6"
+        val isVideo = st.mode == CameraMode.VIDEO
+        val satCandidate = TucanaInventory.pickContinuousSatDevice(devices, isVideo, failedLogicalCameraIds)
         val satPossible = st.experimentalLogicalMultiCam &&
             st.hasHalSat &&
-            satCameraId !in failedLogicalCameraIds &&
+            satCandidate != null &&
             (st.mode == CameraMode.PHOTO || st.mode == CameraMode.AI_CAM || st.mode == CameraMode.VIDEO)
         val resolution = TucanaInventory.resolveZoom(
             requestedRatio = newRatio,
             devices = devices,
             preferSat = satPossible,
             satAvailable = satPossible,
-            isVideo = st.mode == CameraMode.VIDEO
+            isVideo = isVideo,
+            failedLogicalIds = failedLogicalCameraIds
         )
+
+        // Exact MiuiCamera anti-spam tolerance (0.01f) while actively pinching/sliding on the same session
+        val sameDevice = resolution.cameraId == cameraDevice?.id
+        if (sameDevice && isZooming &&
+            kotlin.math.abs(resolution.requestedRatio - lastAppliedZoomRatio) < TucanaInventory.ZOOM_CHANGE_TOLERANCE &&
+            resolution.requestedRatio != lastAppliedZoomRatio
+        ) {
+            return
+        }
+        isZoomGestureActive = isZooming
+        lastAppliedZoomRatio = resolution.requestedRatio
+        zoomGestureIdleJob?.cancel()
+        if (isZooming && resolution.usingSat) {
+            zoomGestureIdleJob = scope.launch {
+                delay(260L)
+                finishZoomGesture()
+            }
+        }
+
         _state.update {
             it.copy(
                 zoomRatio = resolution.requestedRatio,
@@ -318,13 +356,13 @@ class TucanaCameraController(private val context: Context) {
             )
         }
 
-        if (resolution.cameraId == cameraDevice?.id) {
-            applyZoomToRepeatingRequest(resolution.effectiveDeviceZoom, resolution.usingSat)
+        if (sameDevice) {
+            applyZoomToRepeatingRequest(resolution.effectiveDeviceZoom, resolution.usingSat, isZooming)
         } else {
             zoomSwitchJob?.cancel()
             zoomSwitchJob = scope.launch {
-                // Debounce lens switch to prevent rapid open/close thrashing during pinch gestures
-                delay(90L)
+                // Debounce lens switch only on physical fallback to prevent rapid open/close thrashing
+                delay(if (resolution.usingSat) 0L else 90L)
                 openSpecificCamera(
                     resolution.cameraId,
                     preferredSessionTypeForMode(st.mode, resolution.cameraId)
@@ -421,21 +459,25 @@ class TucanaCameraController(private val context: Context) {
 
     fun toggleExperimentalLogicalMultiCam() {
         val next = !_state.value.experimentalLogicalMultiCam
-        val hasSat = devices.any { it.roleId == TucanaRoles.PHOTO_SAT || it.id == "6" }
+        val satDev = TucanaInventory.pickContinuousSatDevice(devices, isVideo = false, failedLogicalCameraIds)
+        val hasSat = satDev != null || TucanaInventory.pickContinuousSatDevice(devices, isVideo = true, failedLogicalCameraIds) != null
+        val maxSat = satDev?.zoomRatioMax?.coerceAtLeast(10f) ?: 50f
         _state.update {
             it.copy(
                 experimentalLogicalMultiCam = next,
-                maxZoomRatio = if (next && hasSat && VendorTagBridge.isReflectionAvailable) 50f else 10f,
+                maxZoomRatio = if (next && hasSat && VendorTagBridge.isReflectionAvailable) maxSat else 10f,
                 zoomRatio = if (next) it.zoomRatio else it.zoomRatio.coerceAtMost(10f),
                 usingSatZoom = if (next) it.usingSatZoom else false,
+                satMasterCameraId = null,
                 lastCaptureMessage = if (next) {
-                    "Mode multi-capteurs HAL (6/7/8) activé (expérimental)"
+                    val label = satDev?.let { d -> "ID ${d.id}" } ?: "auto"
+                    "Zoom continu SAT activé ($label · max ${maxSat.toInt()}x)"
                 } else {
-                    "Mode capteurs physiques stables (0/1/2/3/4/5)"
+                    "Mode capteurs physiques stables (0/1/20/21/22/23)"
                 }
             )
         }
-        TucanaLogger.info("HAL", "experimentalLogicalMultiCam=$next")
+        TucanaLogger.info("HAL", "experimentalLogicalMultiCam=$next sat=${satDev?.id ?: "none"}")
         openCameraForCurrentState()
     }
 
@@ -445,13 +487,16 @@ class TucanaCameraController(private val context: Context) {
         sessionFactory.resetCache()
         cameraServerRetryCount = 0
         TucanaLogger.info("HAL", "Reset HAL probe cache and failed logical camera list")
-        val hasSat = devices.any { it.roleId == TucanaRoles.PHOTO_SAT || it.id == "6" }
-        val hasBokeh = devices.any { it.roleId == TucanaRoles.BOKEH || it.id == "7" }
+        val satDev = TucanaInventory.pickContinuousSatDevice(devices, isVideo = false)
+        val hasSat = satDev != null || TucanaInventory.pickContinuousSatDevice(devices, isVideo = true) != null
+        val hasBokeh = TucanaInventory.pickLogicalBokehDevice(devices) != null
         _state.update {
             it.copy(
                 hasHalSat = hasSat && VendorTagBridge.isReflectionAvailable,
                 hasHalBokeh = hasBokeh && VendorTagBridge.isReflectionAvailable,
-                maxZoomRatio = if (it.experimentalLogicalMultiCam && hasSat && VendorTagBridge.isReflectionAvailable) 50f else 10f
+                maxZoomRatio = if (it.experimentalLogicalMultiCam && hasSat && VendorTagBridge.isReflectionAvailable) {
+                    satDev?.zoomRatioMax?.coerceAtLeast(10f) ?: 50f
+                } else 10f
             )
         }
         openCameraForCurrentState()
@@ -465,7 +510,10 @@ class TucanaCameraController(private val context: Context) {
         if (targetInfo?.lensKind == LensKind.MACRO || targetCameraId == "4") {
             return SessionTypes.NORMAL
         }
-        val isLogicalSat = targetCameraId == "6" || targetCameraId == "8" || targetCameraId == "10" || targetCameraId == "11"
+        val isLogicalSat = TucanaInventory.isLogicalSatDevice(targetInfo) ||
+            targetCameraId == "6" || targetCameraId == "8" || targetCameraId == "10" || targetCameraId == "11"
+        val isLogicalBokeh = TucanaInventory.isLogicalBokehDevice(targetInfo) ||
+            targetCameraId == "7" || targetCameraId == "9"
         val safeMiuiBack = if (sessionFactory.isPairRejected(targetCameraId, SessionTypes.MIUI_BACK)) {
             SessionTypes.NORMAL
         } else {
@@ -485,19 +533,29 @@ class TucanaCameraController(private val context: Context) {
                 }
             }
             CameraMode.VIDEO -> {
-                if (_state.value.eisEnabled && targetCameraId == "8") SessionTypes.VIDEO_SUPEREIS
-                else SessionTypes.VIDEO
+                val isVideoSat = targetInfo?.roleId == TucanaRoles.VIDEO_SAT || targetCameraId == "8"
+                if (_state.value.eisEnabled && isVideoSat && !sessionFactory.isPairRejected(targetCameraId, SessionTypes.VIDEO_SUPEREIS)) {
+                    SessionTypes.VIDEO_SUPEREIS
+                } else {
+                    SessionTypes.VIDEO
+                }
             }
             CameraMode.PORTRAIT -> {
-                // Only send ALGO_UP_DUAL_BOKEH on actual logical bokeh devices (7 or 9);
+                // Only send ALGO_UP_DUAL_BOKEH on actual logical bokeh devices (role 61/63 or ID 7/9);
                 // sending 36864 on camera 0 causes Broken pipe (-32) on Tucana CamX HAL.
-                if (targetCameraId == "7" || targetCameraId == "9") SessionTypes.ALGO_UP_DUAL_BOKEH
-                else safeMiuiBack
+                if (isLogicalBokeh && !sessionFactory.isPairRejected(targetCameraId, SessionTypes.ALGO_UP_DUAL_BOKEH)) {
+                    SessionTypes.ALGO_UP_DUAL_BOKEH
+                } else {
+                    safeMiuiBack
+                }
             }
             CameraMode.PHOTO, CameraMode.AI_CAM -> {
-                // Logical SAT devices expect ALGO_UP_SAT (36866), not single-cam MIUI_BACK (32769).
-                if (isLogicalSat) SessionTypes.ALGO_UP_SAT
-                else safeMiuiBack
+                // Logical SAT devices (180/120/60) accept ALGO_UP_SAT (36866), falling back cleanly via SafeSessionFactory
+                if (isLogicalSat && !sessionFactory.isPairRejected(targetCameraId, SessionTypes.ALGO_UP_SAT)) {
+                    SessionTypes.ALGO_UP_SAT
+                } else {
+                    safeMiuiBack
+                }
             }
             else -> {
                 val pref = mode.preferredSessionType
@@ -519,10 +577,7 @@ class TucanaCameraController(private val context: Context) {
         }
         if (st.mode == CameraMode.PORTRAIT) {
             if (st.experimentalLogicalMultiCam && st.hasHalBokeh) {
-                val bokehDev = devices.firstOrNull {
-                    (it.roleId == TucanaRoles.BOKEH || it.id == "7") && it.id !in failedLogicalCameraIds
-                }
-                if (bokehDev != null) return bokehDev.id
+                TucanaInventory.pickLogicalBokehDevice(devices, failedLogicalCameraIds)?.let { return it.id }
             }
             return if (st.zoomRatio < 1.5f) {
                 devices.firstOrNull { it.lensKind == LensKind.MAIN && it.isStandalone }?.id ?: "0"
@@ -535,17 +590,19 @@ class TucanaCameraController(private val context: Context) {
         if (st.activeLens == LensKind.MACRO && st.mode != CameraMode.VIDEO && st.mode != CameraMode.NIGHT) {
             devices.firstOrNull { it.lensKind == LensKind.MACRO && it.isStandalone }?.let { return it.id }
         }
-        val satCameraId = if (st.mode == CameraMode.VIDEO) "8" else "6"
+        val isVideo = st.mode == CameraMode.VIDEO
+        val satCandidate = TucanaInventory.pickContinuousSatDevice(devices, isVideo, failedLogicalCameraIds)
         val satPossible = st.experimentalLogicalMultiCam &&
             st.hasHalSat &&
-            satCameraId !in failedLogicalCameraIds &&
+            satCandidate != null &&
             (st.mode == CameraMode.PHOTO || st.mode == CameraMode.AI_CAM || st.mode == CameraMode.VIDEO)
         return TucanaInventory.resolveZoom(
             requestedRatio = st.zoomRatio,
             devices = devices,
             preferSat = satPossible,
             satAvailable = satPossible,
-            isVideo = st.mode == CameraMode.VIDEO
+            isVideo = isVideo,
+            failedLogicalIds = failedLogicalCameraIds
         ).cameraId
     }
 
@@ -878,10 +935,12 @@ class TucanaCameraController(private val context: Context) {
                     } else {
                         fallbackZoom.cameraId
                     }
-                    val noSatLeft = "6" in failedLogicalCameraIds && "8" in failedLogicalCameraIds
+                    val noSatLeft = TucanaInventory.pickContinuousSatDevice(devices, isVideo = false, failedLogicalCameraIds) == null &&
+                        TucanaInventory.pickContinuousSatDevice(devices, isVideo = true, failedLogicalCameraIds) == null
                     _state.update {
                         it.copy(
                             usingSatZoom = false,
+                            satMasterCameraId = null,
                             hasHalSat = if (noSatLeft) false else it.hasHalSat,
                             maxZoomRatio = if (noSatLeft) 10f else it.maxZoomRatio,
                             zoomRatio = it.zoomRatio.coerceAtMost(10f),
@@ -971,14 +1030,14 @@ class TucanaCameraController(private val context: Context) {
         }
     }
 
-    private fun applyZoomToRepeatingRequest(zoomRatio: Float, usingSat: Boolean) {
+    private fun applyZoomToRepeatingRequest(zoomRatio: Float, usingSat: Boolean, isZooming: Boolean) {
         postBg {
             val b = previewBuilder ?: return@postBg
             val session = captureSession ?: return@postBg
             val info = devices.firstOrNull { it.id == cameraDevice?.id }
             runCatching {
                 if (usingSat) {
-                    applySatZoomTags(b, zoomRatio, info)
+                    applySatZoomTags(b, zoomRatio, info, isZooming = isZooming, forCapture = false)
                 } else {
                     applyDigitalZoom(b, zoomRatio)
                 }
@@ -987,17 +1046,52 @@ class TucanaCameraController(private val context: Context) {
         }
     }
 
-    private fun applySatZoomTags(b: CaptureRequest.Builder, zoomRatio: Float, info: CamDeviceInfo?) {
-        VendorTagBridge.setReq(b, VendorTagBridge.Tags.ST_ENABLED, Boolean::class.java, true)
-        VendorTagBridge.setReq(b, VendorTagBridge.Tags.ST_FALLBACK, Boolean::class.java, true)
-        VendorTagBridge.setReq(b, VendorTagBridge.Tags.SAT_FUSION_ON, Boolean::class.java, true)
-        VendorTagBridge.setReq(b, VendorTagBridge.Tags.SAT_IS_ZOOMING, Boolean::class.java, true)
-        VendorTagBridge.setReq(b, VendorTagBridge.Tags.SAT_TARGET_ZOOM, Float::class.java, zoomRatio)
-        // Only write CONTROL_ZOOM_RATIO when inside the HAL-advertised range (logical IDs start at 1.0f)
-        if (info != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && zoomRatio >= info.zoomRatioMin) {
+    /**
+     * Exact MiuiCamera SAT continuous zoom request sequence (§3.4, §4.1, §6.1, §8.2):
+     * 1. xiaomi.sat.targetzoom (Float) FIRST
+     * 2. CONTROL_ZOOM_RATIO clamped to device range (SDK >= 30)
+     * 3. SCALER_CROP_REGION computed unclamped so ratio < 1.0 (e.g. 0.6x) triggers UW switch
+     * 4. Byte vendor tags (1/0): satIsZooming, smoothTransition.enabled, smoothTransition.fallback
+     * 5. ExtendedMaxZoom (Float) & capturefusion.isFusionOn (Byte, capture only)
+     */
+    private fun applySatZoomTags(
+        b: CaptureRequest.Builder,
+        zoomRatio: Float,
+        info: CamDeviceInfo?,
+        isZooming: Boolean,
+        forCapture: Boolean
+    ) {
+        // 1. targetZoom FIRST (boxed Float class required by CaptureRequest.Key)
+        VendorTagBridge.setReq(b, VendorTagBridge.Tags.SAT_TARGET_ZOOM, Float::class.javaObjectType, zoomRatio)
+
+        // 2. Standard API 30+ CONTROL_ZOOM_RATIO (clamped to range [1.0, 50.0])
+        if (info != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             runCatching {
-                b.set(CaptureRequest.CONTROL_ZOOM_RATIO, zoomRatio.coerceIn(info.zoomRatioMin, info.zoomRatioMax))
+                b.set(
+                    CaptureRequest.CONTROL_ZOOM_RATIO,
+                    zoomRatio.coerceIn(info.zoomRatioMin, info.zoomRatioMax)
+                )
             }
+        }
+
+        // 3. Unclamped SCALER_CROP_REGION — critical on tucana where range starts at 1.0 & isZoomRatioSupported=false
+        if (info != null && info.activeArrayRect.width() > 0 && info.activeArrayRect.height() > 0) {
+            val crop = TucanaInventory.toCropRegion(zoomRatio, info.activeArrayRect)
+            runCatching { b.set(CaptureRequest.SCALER_CROP_REGION, crop) }
+        }
+
+        // 4. Exact Byte tags (NOT Boolean!) matching live CamX HAL definitions
+        val zoomingByte: Byte = if (isZooming && !forCapture) 1 else 0
+        VendorTagBridge.setReq(b, VendorTagBridge.Tags.SAT_IS_ZOOMING, Byte::class.javaObjectType, zoomingByte)
+        VendorTagBridge.setReq(b, VendorTagBridge.Tags.ST_ENABLED, Byte::class.javaObjectType, 1.toByte())
+        VendorTagBridge.setReq(b, VendorTagBridge.Tags.ST_FALLBACK, Byte::class.javaObjectType, 1.toByte())
+        if (info != null) {
+            VendorTagBridge.setReq(b, VendorTagBridge.Tags.EXTENDED_MAX_ZOOM, Float::class.javaObjectType, info.zoomRatioMax)
+        }
+
+        // 5. Fusion tag only on still capture
+        if (forCapture) {
+            VendorTagBridge.setReq(b, VendorTagBridge.Tags.SAT_FUSION_ON, Byte::class.javaObjectType, 1.toByte())
         }
     }
 
@@ -1035,10 +1129,16 @@ class TucanaCameraController(private val context: Context) {
 
         // Zoom
         if (st.usingSatZoom) {
-            applySatZoomTags(b, st.zoomRatio, devInfo)
+            applySatZoomTags(
+                b = b,
+                zoomRatio = st.zoomRatio,
+                info = devInfo,
+                isZooming = !forCapture && isZoomGestureActive,
+                forCapture = forCapture
+            )
         } else {
             val eff = if (st.isFrontCamera || st.activeLens == LensKind.MACRO) st.zoomRatio else {
-                TucanaInventory.resolveZoom(st.zoomRatio, devices, false, false, st.mode == CameraMode.VIDEO).effectiveDeviceZoom
+                TucanaInventory.resolveZoom(st.zoomRatio, devices, false, false, st.mode == CameraMode.VIDEO, failedLogicalCameraIds).effectiveDeviceZoom
             }
             applyDigitalZoom(b, eff)
         }
@@ -1695,7 +1795,12 @@ class TucanaCameraController(private val context: Context) {
 
             val st = _state.value
             if (st.usingSatZoom) {
-                VendorTagBridge.getRes(result, VendorTagBridge.Tags.RES_SAT_MASTER_CAMERA_ID, Int::class.java)
+                val master = VendorTagBridge.getRes(result, VendorTagBridge.Tags.RES_SAT_MASTER_CAMERA_ID, Int::class.javaObjectType)
+                    ?: VendorTagBridge.getRes(result, VendorTagBridge.Tags.RES_SAT_MASTER_CAMERA_ID, Byte::class.javaObjectType)?.toInt()
+                if (master != null && master != st.satMasterCameraId) {
+                    _state.update { it.copy(satMasterCameraId = master) }
+                }
+                VendorTagBridge.getRes(result, VendorTagBridge.Tags.RES_OPTICAL_ZOOM_META, Int::class.javaObjectType)
             }
             if (st.mode == CameraMode.ULTRA_108MP) {
                 VendorTagBridge.getRes(result, VendorTagBridge.Tags.RES_REMOSAIC_DETECTED, Boolean::class.java)
@@ -1797,6 +1902,7 @@ class TucanaCameraController(private val context: Context) {
         isPaused = true
         openGeneration.incrementAndGet()
         zoomSwitchJob?.cancel()
+        zoomGestureIdleJob?.cancel()
         captureWatchdogJob?.cancel()
         cameraServerRetryJob?.cancel()
         openSettleJob?.cancel()
@@ -1844,6 +1950,7 @@ class TucanaCameraController(private val context: Context) {
         isPaused = true
         openGeneration.incrementAndGet()
         zoomSwitchJob?.cancel()
+        zoomGestureIdleJob?.cancel()
         recordingTimerJob?.cancel()
         captureWatchdogJob?.cancel()
         cameraServerRetryJob?.cancel()

@@ -1,13 +1,14 @@
 import { useState } from 'react';
+import { CameraSimulatorView } from './components/CameraSimulatorView';
 import { ModesView } from './components/ModesView';
 import { OpticsView } from './components/OpticsView';
 import { CodeExplorerView } from './components/CodeExplorerView';
 import { DeployView } from './components/DeployView';
 
-type NavTab = 'modes' | 'optics' | 'code' | 'deploy';
+type NavTab = 'simulator' | 'modes' | 'optics' | 'code' | 'deploy';
 
 export default function App() {
-  const [activeTab, setActiveTab] = useState<NavTab>('modes');
+  const [activeTab, setActiveTab] = useState<NavTab>('simulator');
 
   return (
     <div className="min-h-screen bg-[#0B0D10] text-[#F2F4F7] flex flex-col">
@@ -15,10 +16,10 @@ export default function App() {
       <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#0B0D10]/95 backdrop-blur-sm">
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between gap-8">
           <a
-            href="#modes"
+            href="#simulator"
             onClick={(e) => {
               e.preventDefault();
-              setActiveTab('modes');
+              setActiveTab('simulator');
             }}
             className="text-lg font-semibold tracking-tight text-neutral-50 whitespace-nowrap shrink-0"
           >
@@ -28,6 +29,7 @@ export default function App() {
           <nav className="hidden md:flex items-center gap-7 text-sm font-medium" aria-label="Navigation principale">
             {(
               [
+                { id: 'simulator', label: 'Simulateur' },
                 { id: 'modes', label: 'Modes' },
                 { id: 'optics', label: 'Optique' },
                 { id: 'code', label: 'Code Android' },
@@ -63,10 +65,11 @@ export default function App() {
         <div className="md:hidden border-t border-white/[0.06] px-4 py-2 flex items-center gap-2 overflow-x-auto">
           {(
             [
+              { id: 'simulator', label: 'Simulateur' },
               { id: 'modes', label: 'Modes' },
               { id: 'optics', label: 'Optique' },
               { id: 'code', label: 'Code' },
-              { id: 'deploy', label: 'GitHub & Magisk' },
+              { id: 'deploy', label: 'GitHub' },
             ] as const
           ).map((item) => (
             <button
@@ -85,6 +88,7 @@ export default function App() {
       </header>
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-6 py-8 md:py-10">
+        {activeTab === 'simulator' && <CameraSimulatorView />}
         {activeTab === 'modes' && <ModesView />}
         {activeTab === 'optics' && <OpticsView />}
         {activeTab === 'code' && <CodeExplorerView />}

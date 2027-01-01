@@ -289,5 +289,6 @@ data class CameraUiState(
     val activeSensorExposureMaxNs: Long = 32_000_000_000L,
     val activeSensorMinFocusDistance: Float = 10.0f,
     val previewAspectRatio: Float = 3f / 4f,
-    val experimentalLogicalMultiCam: Boolean = false
+    val experimentalLogicalMultiCam: Boolean = false,
+    val satMasterCameraId: Int? = null
 )

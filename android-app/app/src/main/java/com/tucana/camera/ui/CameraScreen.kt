@@ -126,7 +126,7 @@ fun CameraScreen(
                     .pointerInput(state.maxZoomRatio, state.mode) {
                         detectTransformGestures { _, _, zoomChange, _ ->
                             if (zoomChange != 1f && state.mode != CameraMode.ULTRA_108MP && state.mode != CameraMode.PORTRAIT) {
-                                controller.updateZoom(currentZoom * zoomChange)
+                                controller.updateZoom(currentZoom * zoomChange, isZooming = true)
                             }
                         }
                     }
@@ -152,8 +152,11 @@ fun CameraScreen(
                         .align(Alignment.TopStart)
                         .padding(12.dp)
                 ) {
+                    val masterTag = if (state.usingSatZoom && state.satMasterCameraId != null) {
+                        " · MAÎTRE ${state.satMasterCameraId}"
+                    } else ""
                     Text(
-                        text = "${state.activeLens.shortLabel} · ID ${state.activeCameraId} · ${state.activePipelineLabel}",
+                        text = "${state.activeLens.shortLabel} · ID ${state.activeCameraId}$masterTag · ${state.activePipelineLabel}",
                         color = TucanaColors.TextPrimary,
                         fontSize = 11.sp,
                         fontFamily = FontFamily.Monospace,
@@ -225,7 +228,8 @@ fun CameraScreen(
                             activeLens = state.activeLens,
                             zoomRatio = state.zoomRatio,
                             maxZoom = state.maxZoomRatio,
-                            onSelectZoom = controller::updateZoom,
+                            onSelectZoom = { ratio, zooming -> controller.updateZoom(ratio, zooming) },
+                            onZoomEnd = controller::finishZoomGesture,
                             onSelectMacro = controller::selectMacroLens,
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
@@ -275,9 +279,9 @@ fun CameraScreen(
                 onToggleExperimentalLogical = {
                     controller.toggleExperimentalLogicalMultiCam()
                     diagStatus = if (!state.experimentalLogicalMultiCam) {
-                        "Multi-capteurs HAL (6/7/8) activé — expérimental"
+                        "SAT continu (180/120/60) activé — 0.6x à 50x sans coupure"
                     } else {
-                        "Capteurs physiques stables (0/1/2/3/4/5) actifs"
+                        "Capteurs physiques stables (0/1/20/21/22/23) actifs"
                     }
                     reportRefreshTick++
                 },
@@ -384,32 +388,37 @@ private fun ZoomControlStrip(
     activeLens: LensKind,
     zoomRatio: Float,
     maxZoom: Float,
-    onSelectZoom: (Float) -> Unit,
+    onSelectZoom: (Float, Boolean) -> Unit,
+    onZoomEnd: () -> Unit,
     onSelectMacro: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val isPortrait = mode == CameraMode.PORTRAIT
     val isMacro = activeLens == LensKind.MACRO && !isPortrait
-    val stops = if (isPortrait) listOf(1.0f, 2.0f) else listOf(0.6f, 1.0f, 2.0f, 5.0f, 10.0f)
+    val stops = when {
+        isPortrait -> listOf(1.0f, 2.0f)
+        maxZoom >= 45f -> listOf(0.6f, 1.0f, 2.0f, 3.7f, 10.0f, 50.0f)
+        else -> listOf(0.6f, 1.0f, 2.0f, 3.7f, 10.0f)
+    }
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Row(
             modifier = Modifier
                 .background(Color(0xB30B0D10), RoundedCornerShape(20.dp))
                 .padding(horizontal = 8.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             stops.forEach { stop ->
-                val selected = !isMacro && kotlin.math.abs(zoomRatio - stop) < 0.25f
+                val selected = !isMacro && kotlin.math.abs(zoomRatio - stop) < if (stop >= 10f) 1.0f else 0.25f
                 Text(
                     text = if (stop == stop.toInt().toFloat()) "${stop.toInt()}x" else "${stop}x",
                     color = if (selected) TucanaColors.Brass else TucanaColors.TextPrimary,
-                    fontSize = 12.sp,
+                    fontSize = 11.sp,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                     modifier = Modifier
-                        .clickable { onSelectZoom(stop) }
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .clickable { onSelectZoom(stop, false) }
+                        .padding(horizontal = 6.dp, vertical = 4.dp)
                 )
             }
             if (!isPortrait) {
@@ -420,7 +429,7 @@ private fun ZoomControlStrip(
                     fontWeight = if (isMacro) FontWeight.Bold else FontWeight.Normal,
                     modifier = Modifier
                         .clickable(onClick = onSelectMacro)
-                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                        .padding(horizontal = 6.dp, vertical = 4.dp)
                 )
             }
         }
@@ -467,15 +476,18 @@ private fun ZoomControlStrip(
                             detectTapGestures { offset ->
                                 val t = (offset.x / size.width.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
                                 val z = kotlin.math.exp(logMin + t * (logMax - logMin)).toFloat()
-                                onSelectZoom(z)
+                                onSelectZoom(z, false)
                             }
                         }
                         .pointerInput(maxZoom) {
-                            detectHorizontalDragGestures { change, _ ->
+                            detectHorizontalDragGestures(
+                                onDragEnd = onZoomEnd,
+                                onDragCancel = onZoomEnd
+                            ) { change, _ ->
                                 change.consume()
                                 val t = (change.position.x / size.width.toFloat().coerceAtLeast(1f)).coerceIn(0f, 1f)
                                 val z = kotlin.math.exp(logMin + t * (logMax - logMin)).toFloat()
-                                onSelectZoom(z)
+                                onSelectZoom(z, true)
                             }
                         }
                 ) {
@@ -930,9 +942,9 @@ private fun DiagnosticSheet(
             ) {
                 Text(
                     text = if (experimentalLogicalMultiCam) {
-                        "Multi-capteurs HAL (6/7/8) : ACTIF (expérimental)"
+                        "SAT continu (180/120/60) : ACTIF (0.6x–50x)"
                     } else {
-                        "Mode capteurs physiques stables (0/1/2/3/4/5) — activer 6/7/8"
+                        "Capteurs physiques stables — activer SAT continu (180/120/60)"
                     },
                     color = if (experimentalLogicalMultiCam) TucanaColors.Bg else TucanaColors.TextPrimary,
                     fontSize = 11.sp

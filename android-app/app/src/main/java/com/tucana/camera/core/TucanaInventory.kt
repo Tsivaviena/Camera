@@ -22,11 +22,15 @@ object TucanaInventory {
     const val ZOOM_TELE_5X_MIN = 3.7f
     const val ZOOM_PUBLIC_MAX = 10.0f
     const val ZOOM_SAT_MAX = 50.0f
+    const val ZOOM_CHANGE_TOLERANCE = 0.01f
 
     // True optical ratios measured from Tucana HAL (equiv35mm / 24.24mm main sensor)
-    const val OPTICAL_UW = 0.65f        // ID 3: 15.70mm equiv
-    const val OPTICAL_TELE_2X = 2.06f   // ID 2: 50.04mm equiv
-    const val OPTICAL_TELE_5X = 3.79f   // ID 5: 91.95mm equiv (MIUI crops 1.32x for "5x")
+    const val OPTICAL_UW = 0.65f        // Role 21 (ID 3): 15.70mm equiv
+    const val OPTICAL_TELE_2X = 2.06f   // Role 20 (ID 2): 50.04mm equiv
+    const val OPTICAL_TELE_5X = 3.79f   // Role 23 (ID 5): 91.95mm equiv (MIUI crops 1.32x for "5x")
+
+    // Xiaomi remapid role IDs observed live on tucana Android 16 ROM
+    private val KNOWN_ROLE_IDS = listOf(0, 1, 20, 21, 22, 23, 60, 61, 62, 63, 100, 101, 102, 120, 180)
 
     var lastListedCameraIds: List<String> = emptyList()
         private set
@@ -40,8 +44,9 @@ object TucanaInventory {
 
         val probeSet = LinkedHashSet<String>()
         probeSet.addAll(listedIds)
-        // Always probe Tucana IDs 0..14 directly in case cameraserver filters cameraIdList
+        // Probe both sequential IDs (0..14) and remapid Xiaomi role IDs (20..180)
         for (i in 0..14) probeSet.add(i.toString())
+        for (role in KNOWN_ROLE_IDS) probeSet.add(role.toString())
 
         val hiddenErrors = LinkedHashMap<String, String>()
         val rawInfos = probeSet.mapNotNull { id ->
@@ -325,25 +330,90 @@ object TucanaInventory {
         }
     }
 
+    /**
+     * Exact unclamped crop formula from MiuiCamera HybridZoomingSystem.toCropRegion().
+     * Intentionally allows negative coordinates when ratio < 1.0f on logical SAT devices
+     * (e.g. 0.6x on 6016x4512 -> Rect(-2005,-1503,8021,6015)) so CamX switches master to UW.
+     */
+    fun toCropRegion(ratio: Float, active: Rect): Rect {
+        val safeRatio = ratio.coerceAtLeast(0.1f)
+        val cx = active.width() / 2
+        val cy = active.height() / 2
+        val hw = (active.width() / (2f * safeRatio)).toInt()
+        val hh = (active.height() / (2f * safeRatio)).toInt()
+        return Rect(cx - hw, cy - hh, cx + hw, cy + hh)
+    }
+
+    fun isLogicalSatDevice(info: CamDeviceInfo?): Boolean {
+        if (info == null) return false
+        return info.lensKind == LensKind.LOGICAL_SAT ||
+            info.roleId == TucanaRoles.STANDALONE_SAT ||
+            info.roleId == TucanaRoles.TRIPLE_SAT ||
+            info.roleId == TucanaRoles.PHOTO_SAT ||
+            info.roleId == TucanaRoles.VIDEO_SAT
+    }
+
+    fun isLogicalBokehDevice(info: CamDeviceInfo?): Boolean {
+        if (info == null) return false
+        return info.lensKind == LensKind.LOGICAL_BOKEH ||
+            info.roleId == TucanaRoles.BOKEH ||
+            info.roleId == TucanaRoles.ULTRA_WIDE_BOKEH
+    }
+
+    /**
+     * Picks the single logical SAT device matching MiuiCamera live priority:
+     * Photo/AI: 180 (STANDALONE_SAT) -> 120 (TRIPLE_SAT) -> 60 (PHOTO_SAT) -> fallback ID "6"
+     * Video:    62 (VIDEO_SAT) -> 180 (STANDALONE_SAT) -> fallback ID "8"
+     * Never selects bokeh logical devices (61 / 63).
+     */
+    fun pickContinuousSatDevice(
+        devices: List<CamDeviceInfo>,
+        isVideo: Boolean,
+        failedLogicalIds: Set<String> = emptySet()
+    ): CamDeviceInfo? {
+        val roleOrder = if (isVideo) {
+            listOf(TucanaRoles.VIDEO_SAT, TucanaRoles.STANDALONE_SAT)
+        } else {
+            listOf(TucanaRoles.STANDALONE_SAT, TucanaRoles.TRIPLE_SAT, TucanaRoles.PHOTO_SAT)
+        }
+        for (role in roleOrder) {
+            val found = devices.firstOrNull {
+                it.roleId == role &&
+                    it.id !in failedLogicalIds &&
+                    !isLogicalBokehDevice(it)
+            }
+            if (found != null) return found
+        }
+        val legacyFallbackId = if (isVideo) "8" else "6"
+        return devices.firstOrNull {
+            it.id == legacyFallbackId &&
+                !it.isStandalone &&
+                !isLogicalBokehDevice(it) &&
+                it.id !in failedLogicalIds
+        }
+    }
+
+    fun pickLogicalBokehDevice(
+        devices: List<CamDeviceInfo>,
+        failedLogicalIds: Set<String> = emptySet()
+    ): CamDeviceInfo? =
+        devices.firstOrNull { it.roleId == TucanaRoles.BOKEH && it.id !in failedLogicalIds }
+            ?: devices.firstOrNull { it.id == "7" && !it.isStandalone && it.id !in failedLogicalIds }
+
     fun resolveZoom(
         requestedRatio: Float,
         devices: List<CamDeviceInfo>,
         preferSat: Boolean,
         satAvailable: Boolean,
-        isVideo: Boolean
+        isVideo: Boolean,
+        failedLogicalIds: Set<String> = emptySet()
     ): ZoomResolution {
         val ratio = requestedRatio.coerceIn(0.6f, if (preferSat && satAvailable) ZOOM_SAT_MAX else ZOOM_PUBLIC_MAX)
-        val satId = if (isVideo) {
-            devices.firstOrNull { it.roleId == TucanaRoles.VIDEO_SAT }?.id
-                ?: devices.firstOrNull { it.id == "8" && !it.isStandalone }?.id
-        } else {
-            devices.firstOrNull { it.roleId == TucanaRoles.PHOTO_SAT }?.id
-                ?: devices.firstOrNull { it.id == "6" && !it.isStandalone }?.id
-        }
+        val satDev = pickContinuousSatDevice(devices, isVideo, failedLogicalIds)
 
-        if (preferSat && satAvailable && satId != null) {
+        if (preferSat && satAvailable && satDev != null) {
             return ZoomResolution(
-                cameraId = satId,
+                cameraId = satDev.id,
                 lensKind = lensForDisplayRatio(ratio),
                 requestedRatio = ratio,
                 effectiveDeviceZoom = ratio,
